@@ -1,0 +1,234 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { reverse } from 'node:dns/promises'
+import { DateTime } from 'luxon'
+import snmp from 'net-snmp'
+import encryption from '@adonisjs/core/services/encryption'
+import logger from '@adonisjs/core/services/logger'
+import env from '#start/env'
+import Scan from '#models/scan'
+import Subnet from '#models/subnet'
+import Device from '#models/device'
+import IpAddress from '#models/ip_address'
+import { formatIp, usableRange, parseIp } from '#services/ip'
+
+const exec = promisify(execFile)
+
+export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp'
+
+export interface ScanHit {
+  ip: string
+  mac?: string | null
+  hostname?: string | null
+  known: boolean
+  /** Présent pour les scans d'état : l'hôte a-t-il répondu ? */
+  alive?: boolean
+}
+
+export class UserFacingError extends Error {}
+
+const maxHosts = () => env.get('SCAN_MAX_HOSTS', 1024)
+const concurrency = () => env.get('SCAN_CONCURRENCY', 32)
+
+async function pool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {
+  let i = 0
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) await worker(items[i++])
+  })
+  await Promise.all(runners)
+}
+
+async function pingHost(ip: string): Promise<boolean> {
+  // `ip` provient toujours de formatIp(bigint) : jamais d'une saisie brute ; execFile n'invoque pas de shell.
+  const args = process.platform === 'darwin' ? ['-c', '1', '-W', '1000', ip] : ['-c', '1', '-W', '1', ip]
+  try {
+    await exec('ping', args, { timeout: 4000 })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function nmapSweep(subnet: Subnet): Promise<Map<string, string | null>> {
+  const cidr = `${formatIp(subnet.networkStart, 4)}/${subnet.mask}`
+  let stdout: string
+  try {
+    ;({ stdout } = await exec('nmap', ['-sn', '-n', '-PE', '-oX', '-', cidr], { timeout: 180_000, maxBuffer: 16 * 1024 * 1024 }))
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new UserFacingError("nmap n'est pas installé sur le serveur.")
+    throw e
+  }
+  const found = new Map<string, string | null>()
+  for (const block of stdout.split('<host ').slice(1)) {
+    if (!/<status state="up"/.test(block)) continue
+    const ip = block.match(/<address addr="([0-9.]+)" addrtype="ipv4"/)?.[1]
+    if (!ip) continue
+    const mac = block.match(/<address addr="([0-9A-Fa-f:]{17})" addrtype="mac"/)?.[1]?.toLowerCase() ?? null
+    found.set(ip, mac)
+  }
+  return found
+}
+
+function snmpArpTable(host: string, community: string, version: '1' | '2c'): Promise<Map<string, string>> {
+  return new Promise((resolve, reject) => {
+    const session = snmp.createSession(host, community, {
+      version: version === '1' ? snmp.Version1 : snmp.Version2c,
+      timeout: 3000,
+      retries: 1,
+    })
+    const table = new Map<string, string>()
+    // ipNetToMediaPhysAddress : OID = base.ifIndex.a.b.c.d
+    session.subtree(
+      '1.3.6.1.2.1.4.22.1.2',
+      20,
+      (varbinds: any[]) => {
+        for (const vb of varbinds) {
+          if (snmp.isVarbindError(vb) || !Buffer.isBuffer(vb.value) || vb.value.length !== 6) continue
+          const ip = String(vb.oid).split('.').slice(-4).join('.')
+          table.set(ip, [...vb.value].map((b: number) => b.toString(16).padStart(2, '0')).join(':'))
+        }
+      },
+      (err: Error | null) => {
+        session.close()
+        err ? reject(err) : resolve(table)
+      }
+    )
+    session.on('error', () => {})
+  })
+}
+
+function assertScannable(subnet: Subnet) {
+  if (subnet.version !== 4) throw new UserFacingError('Le scan est limité aux sous-réseaux IPv4.')
+}
+
+function rangeOf(subnet: Subnet) {
+  return usableRange({ version: 4, mask: subnet.mask, start: subnet.networkStart, end: subnet.networkEnd })
+}
+
+async function snmpDevice(subnet: Subnet): Promise<{ host: string; community: string; version: '1' | '2c' }> {
+  if (!subnet.scanDeviceId) throw new UserFacingError("Aucun équipement de découverte SNMP n'est défini pour ce sous-réseau.")
+  const device = await Device.find(subnet.scanDeviceId)
+  if (!device?.managementIp || !device.snmpVersion || !device.snmpCommunityEnc) {
+    throw new UserFacingError("L'équipement de découverte n'a pas d'IP de gestion ou de configuration SNMP.")
+  }
+  const community = encryption.decrypt<string>(device.snmpCommunityEnc)
+  if (!community) throw new UserFacingError("Communauté SNMP illisible : ressaisissez-la sur l'équipement.")
+  return { host: device.managementIp, community, version: device.snmpVersion }
+}
+
+/** Adresses à sonder par ping : toutes les adresses utilisables (découverte) ou seulement les enregistrées (état). */
+async function pingTargets(subnet: Subnet, type: ScanType): Promise<bigint[]> {
+  const rows = await IpAddress.query().where('subnet_id', subnet.id).select('address', 'exclude_ping')
+  const excluded = new Set(rows.filter((r) => r.excludePing).map((r) => r.address))
+  if (type === 'status') return rows.filter((r) => !r.excludePing).map((r) => r.address)
+  const range = rangeOf(subnet)
+  const targets: bigint[] = []
+  for (let a = range.first; a <= range.last; a++) if (!excluded.has(a)) targets.push(a)
+  return targets
+}
+
+/** Valide la demande et estime la durée : appelé avant de créer le scan pour échouer immédiatement (422). */
+export async function planScan(subnet: Subnet, type: ScanType): Promise<{ total: number; estimatedSeconds: number }> {
+  assertScannable(subnet)
+  const range = rangeOf(subnet)
+  const size = range.last - range.first + 1n
+  if (type !== 'status' && size > BigInt(maxHosts())) {
+    throw new UserFacingError(`Sous-réseau trop grand pour un scan (maximum ${maxHosts()} hôtes).`)
+  }
+  if (type === 'ping' || type === 'status') {
+    const total = (await pingTargets(subnet, type)).length
+    if (type === 'status' && total === 0) throw new UserFacingError("Aucune adresse enregistrée à tester dans ce sous-réseau.")
+    return { total, estimatedSeconds: Math.max(2, Math.ceil((total / concurrency()) * 1.2) + 1) }
+  }
+  if (type === 'nmap') return { total: Number(size), estimatedSeconds: Math.max(8, Math.ceil(Number(size) * 0.06) + 6) }
+  await snmpDevice(subnet)
+  return { total: 0, estimatedSeconds: 8 }
+}
+
+async function collect(scan: Scan, subnet: Subnet, progress: { done: number }): Promise<Map<string, string | null>> {
+  assertScannable(subnet)
+  const range = rangeOf(subnet)
+  const inRange = (ip: string) => {
+    const p = parseIp(ip)
+    return !!p && p.version === 4 && p.value >= range.first && p.value <= range.last
+  }
+  const hits = new Map<string, string | null>()
+
+  if (scan.type === 'ping' || scan.type === 'status') {
+    const targets = await pingTargets(subnet, scan.type)
+    await pool(targets, concurrency(), async (a) => {
+      const ip = formatIp(a, 4)
+      if (await pingHost(ip)) hits.set(ip, null)
+      progress.done++
+    })
+  } else if (scan.type === 'nmap') {
+    for (const [ip, mac] of await nmapSweep(subnet)) if (inRange(ip)) hits.set(ip, mac)
+    progress.done = scan.total
+  } else {
+    const dev = await snmpDevice(subnet)
+    const table = await snmpArpTable(dev.host, dev.community, dev.version)
+    scan.total = table.size
+    for (const [ip, mac] of table) if (inRange(ip)) hits.set(ip, mac)
+    progress.done = table.size
+  }
+  return hits
+}
+
+export async function runScan(scanId: number): Promise<void> {
+  const scan = await Scan.findOrFail(scanId)
+  const progress = { done: 0 }
+  let flusher: ReturnType<typeof setInterval> | undefined
+  try {
+    scan.status = 'running'
+    scan.phase = 'scanning'
+    scan.startedAt = DateTime.now()
+    await scan.save()
+    // Écriture périodique de la progression (sans écraser les autres champs du scan)
+    flusher = setInterval(() => {
+      Scan.query().where('id', scanId).update({ processed: progress.done }).catch(() => {})
+    }, 700)
+
+    const subnet = await Subnet.findOrFail(scan.subnetId)
+    const hits = await collect(scan, subnet, progress)
+    clearInterval(flusher)
+
+    scan.processed = progress.done
+    scan.phase = subnet.resolveDns ? 'resolving' : 'finalizing'
+    await scan.save()
+
+    const existing = await IpAddress.query().where('subnet_id', subnet.id)
+    const known = new Map(existing.map((a) => [formatIp(a.address, 4), a]))
+    const results: ScanHit[] = []
+
+    if (scan.type === 'status') {
+      for (const a of existing.filter((x) => !x.excludePing)) {
+        const ip = formatIp(a.address, 4)
+        results.push({ ip, hostname: a.hostname, known: true, alive: hits.has(ip) })
+      }
+    } else {
+      for (const [ip, mac] of hits) {
+        let hostname: string | null = null
+        if (subnet.resolveDns) hostname = (await reverse(ip).catch(() => []))[0]?.toLowerCase() ?? null
+        results.push({ ip, mac, hostname, known: known.has(ip) })
+      }
+    }
+    results.sort((a, b) => Number(parseIp(a.ip)!.value - parseIp(b.ip)!.value))
+
+    scan.phase = 'finalizing'
+    const knownAlive = [...hits.keys()].filter((ip) => known.has(ip)).map((ip) => known.get(ip)!.id)
+    if (knownAlive.length) await IpAddress.query().whereIn('id', knownAlive).update({ last_seen: DateTime.now().toSQL({ includeOffset: false }) })
+
+    scan.alive = hits.size
+    scan.results = results
+    scan.status = 'completed'
+  } catch (e) {
+    scan.status = 'failed'
+    scan.error = e instanceof UserFacingError ? e.message : 'Le scan a échoué (voir les journaux du serveur).'
+    if (!(e instanceof UserFacingError)) logger.error({ err: e, scanId }, 'scan failed')
+  } finally {
+    if (flusher) clearInterval(flusher)
+  }
+  scan.phase = null
+  scan.finishedAt = DateTime.now()
+  await scan.save()
+}

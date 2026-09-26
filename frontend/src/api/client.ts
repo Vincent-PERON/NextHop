@@ -1,0 +1,74 @@
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public fieldErrors: Record<string, string> = {}
+  ) {
+    super(message)
+  }
+}
+
+let onUnauthorized: () => void = () => {}
+export const setUnauthorizedHandler = (fn: () => void) => (onUnauthorized = fn)
+let onCredentialsRequired: () => void = () => {}
+export const setCredentialsRequiredHandler = (fn: () => void) => (onCredentialsRequired = fn)
+
+function xsrfToken(): string {
+  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
+  return m ? decodeURIComponent(m[1]) : ''
+}
+
+// Garantit la présence du cookie XSRF-TOKEN avant une requête modifiante.
+async function ensureXsrf() {
+  if (!xsrfToken()) await fetch('/api/health', { credentials: 'same-origin' })
+}
+
+export type Query = Record<string, string | number | boolean | null | undefined>
+
+export async function request<T = any>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
+  const url = new URL('/api' + path, window.location.origin)
+  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
+
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (method !== 'GET') {
+    await ensureXsrf()
+    headers['X-XSRF-TOKEN'] = xsrfToken()
+  }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  const res = await fetch(url, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) })
+  if (res.status === 204) return undefined as T
+  const data = await res.json().catch(() => ({}))
+
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/auth/login')) onUnauthorized()
+    if (res.status === 403 && data?.code === 'E_CREDENTIALS_CHANGE_REQUIRED') onCredentialsRequired()
+    const fieldErrors: Record<string, string> = {}
+    let message = data?.message as string | undefined
+    if (Array.isArray(data?.errors)) {
+      for (const e of data.errors) if (e.field) fieldErrors[e.field] = e.message
+      message ??= data.errors[0]?.message
+    }
+    if (res.status === 422 && Object.keys(fieldErrors).length) message = 'Certains champs sont invalides.'
+    throw new ApiError(message ?? 'Une erreur est survenue.', res.status, fieldErrors)
+  }
+  return data as T
+}
+
+export const api = {
+  get: <T = any>(path: string, query?: Query) => request<T>('GET', path, undefined, query),
+  post: <T = any>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  put: <T = any>(path: string, body: unknown) => request<T>('PUT', path, body),
+  del: (path: string) => request<void>('DELETE', path),
+}
+
+export interface Page<T> {
+  data: T[]
+  meta: { total: number; per_page: number; current_page: number; last_page: number }
+}
+
+/** Charge toutes les lignes d'une ressource (listes déroulantes). */
+export async function listAll<T = any>(resource: string, query: Query = {}): Promise<T[]> {
+  const res = await api.get<Page<T>>(`/${resource}`, { per_page: 500, ...query })
+  return res.data
+}

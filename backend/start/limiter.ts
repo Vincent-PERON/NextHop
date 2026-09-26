@@ -1,0 +1,23 @@
+import limiter from '@adonisjs/limiter/services/main'
+import env from '#start/env'
+
+export const throttle = limiter.define('global', (ctx) =>
+  limiter.allowRequests(600).every('1 minute').usingKey(`ip_${ctx.request.ip()}`)
+)
+
+export const scanThrottle = limiter.define('scan', (ctx) =>
+  limiter.allowRequests(10).every('1 minute').usingKey(`scan_${ctx.request.ip()}`)
+)
+
+export const smtpTestThrottle = limiter.define('smtp_test', (ctx) =>
+  limiter.allowRequests(5).every('1 minute').usingKey(`smtp_${ctx.request.ip()}`)
+)
+
+export const authTestThrottle = limiter.define('auth_test', (ctx) =>
+  limiter.allowRequests(10).every('1 minute').usingKey(`auth_test_${ctx.request.ip()}`)
+)
+
+/** Démarrage / retour SSO et connexion LDAP : plafond par IP en plus des limites de tentatives. */
+export const externalLoginThrottle = limiter.define('external_login', (ctx) =>
+  limiter.allowRequests(env.get('EXTERNAL_LOGIN_RATE', 60)).every('1 minute').usingKey(`ext_${ctx.request.ip()}`)
+)

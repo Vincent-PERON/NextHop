@@ -1,0 +1,27 @@
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: ipam-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?défini dans .env}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:?défini dans .env}
+      MARIADB_USER: ${MARIADB_USER:?défini dans .env}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?défini dans .env}
+      MARIADB_AUTO_UPGRADE: "1"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-name-resolve
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ipam-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ipam-db:

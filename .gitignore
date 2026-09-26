@@ -1,0 +1,9 @@
+node_modules/
+.env
+*.log
+dist/
+build/
+.DS_Store
+
+# Fichier de verrouillage vide à la racine (aucun package.json ici)
+/package-lock.json

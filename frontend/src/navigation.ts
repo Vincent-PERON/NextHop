@@ -1,0 +1,75 @@
+import { Boxes, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, LayoutDashboard } from 'lucide-vue-next'
+import type { Requirement } from '@/stores/auth'
+
+
+export interface NavLeaf { to: string; label: string; icon: any; perms?: Requirement[]; superuser?: boolean }
+export interface NavItem { label: string; icon: any; to?: string; children?: NavLeaf[]; perms?: Requirement[]; superuser?: boolean }
+export interface NavSection { title: string; items: NavItem[] }
+
+export const appNav: NavSection[] = [
+  { title: 'IPAM', items: [
+    { to: '/', label: 'Tableau de bord', icon: LayoutDashboard },
+    { to: '/subnets', label: 'Sous-réseaux', icon: Network, perms: [['view', 'subnet']] },
+  ] },
+  { title: 'Racks', items: [
+    { to: '/racks', label: 'Racks', icon: Server, perms: [['view', 'rack']] },
+  ] },
+]
+
+// Tout l'espace Administration est réservé aux super-utilisateurs
+export const adminNav: NavSection[] = [
+  { title: 'Administration', items: [
+    { label: 'Paramètres généraux', icon: SlidersHorizontal, superuser: true, children: [
+      { to: '/admin/auth', label: 'Connexion (LDAP / SSO)', icon: KeyRound, superuser: true },
+      { to: '/admin/email', label: 'Paramètres e-mails', icon: Mail, superuser: true },
+    ] },
+    { label: 'IPAM', icon: Network, superuser: true, children: [
+      { to: '/admin/sites', label: 'Sites & groupes', icon: MapPin, superuser: true },
+      { to: '/admin/subnets', label: 'Sous-réseaux', icon: Network, superuser: true },
+      { to: '/admin/vlans', label: 'VLAN', icon: Waypoints, superuser: true },
+      { to: '/admin/custom-fields', label: 'Champs personnalisés', icon: ListPlus, superuser: true },
+    ] },
+    { label: 'Racks', icon: Server, superuser: true, children: [
+      { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
+      { to: '/admin/racks/device-types', label: "Types d'équipement", icon: Boxes, superuser: true },
+      { to: '/admin/racks/manufacturers', label: 'Fabricants', icon: Factory, superuser: true },
+      { to: '/admin/racks/roles', label: 'Rôles', icon: Tags, superuser: true },
+    ] },
+    { label: 'Utilisateurs', icon: Users, superuser: true, children: [
+      { to: '/admin/users', label: 'Utilisateurs', icon: UserRound, superuser: true },
+      { to: '/admin/groups', label: 'Groupes', icon: Users, superuser: true },
+      { to: '/admin/permissions', label: 'Autorisations', icon: ShieldCheck, superuser: true },
+    ] },
+    { to: '/admin/audit', label: "Journal d'audit", icon: ScrollText, superuser: true },
+  ] },
+]
+
+interface Gate { can: (a: string, t: string) => boolean; isSuperuser: boolean }
+const allowed = (n: { perms?: Requirement[]; superuser?: boolean }, auth: Gate) =>
+  n.superuser ? auth.isSuperuser : (n.perms ?? []).every(([a, t]) => auth.can(a, t))
+
+/** Menu filtré selon les droits (les groupes sans entrée visible disparaissent). */
+export function visibleNav(nav: NavSection[], auth: Gate): NavSection[] {
+  return nav
+    .map((s) => ({
+      ...s,
+      items: s.items
+        .map((i) => (i.children ? { ...i, children: i.children.filter((c) => allowed(c, auth)) } : i))
+        .filter((i) => (i.children ? i.children.length > 0 : allowed(i, auth))),
+    }))
+    .filter((s) => s.items.length > 0)
+}
+
+/** Première page d'administration accessible (cible du bouton « Administration »). */
+export function adminHome(auth: Gate): string | null {
+  const nav = visibleNav(adminNav, auth)
+  const leaves = nav.flatMap((s) => s.items.flatMap((i): (string | undefined)[] => (i.children ? i.children.map((c) => c.to) : [i.to])))
+  if (leaves.includes('/admin/sites')) return '/admin/sites'
+  for (const s of nav) {
+    for (const i of s.items) {
+      const to = i.children ? i.children[0]?.to : i.to
+      if (to) return to
+    }
+  }
+  return null
+}

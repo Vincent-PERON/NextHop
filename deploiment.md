@@ -1,0 +1,419 @@
+# Déploiement d'IPAM sur un VPS (Docker Compose)
+
+Ce document explique, pas à pas, comment installer IPAM sur un serveur Linux (VPS) avec Docker Compose, l'exploiter (mises à jour, sauvegardes, dépannage) et le sécuriser.
+
+- [1. Vue d'ensemble](#1-vue-densemble)
+- [2. Prérequis](#2-prérequis)
+- [3. Préparer le serveur](#3-préparer-le-serveur)
+- [4. Installer IPAM](#4-installer-ipam)
+- [5. Première connexion et configuration](#5-première-connexion-et-configuration)
+- [6. Exploitation courante](#6-exploitation-courante)
+- [7. Sauvegardes et restauration](#7-sauvegardes-et-restauration)
+- [8. Scans réseau depuis Docker](#8-scans-réseau-depuis-docker)
+- [9. Sécurité](#9-sécurité)
+- [10. Dépannage](#10-dépannage)
+- [11. Référence des variables](#11-référence-des-variables)
+- [12. Désinstallation](#12-désinstallation)
+
+---
+
+## 1. Vue d'ensemble
+
+```
+                Internet
+                   │  80 / 443 (HTTPS automatique, Let's Encrypt)
+            ┌──────▼───────┐
+            │   web        │  Caddy : sert l'interface (fichiers statiques)
+            │   (Caddy)    │  et relaie /api vers l'API
+            └──────┬───────┘            réseau « edge »
+                   │
+            ┌──────▼───────┐
+            │   backend    │  API AdonisJS (Node.js), non-root, système de fichiers en lecture seule
+            │   (API)      │  migrations + compte initial au démarrage
+            └──────┬───────┘            réseau « data » (interne : sans accès à Internet)
+                   │
+            ┌──────▼───────┐
+            │   db         │  MariaDB 11.4, jamais exposée
+            └──────────────┘
+```
+
+| Service | Rôle | Exposé ? | Données persistantes |
+|---|---|---|---|
+| `web` | HTTPS, interface Vue, proxy `/api` | **80 et 443** uniquement | volume `caddy-data` (certificats) |
+| `backend` | API, scans (ping, nmap, SNMP), LDAP / SSO / SMTP | non (réseau Docker privé) | aucune |
+| `db` | MariaDB | non | volume `db-data` (**toutes vos données**) |
+
+Tout se trouve dans le dossier `deploy/` : `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`.
+
+---
+
+## 2. Prérequis
+
+**Serveur (VPS)**
+- Linux 64 bits : Ubuntu 22.04 / 24.04 ou Debian 12 (autres distributions possibles).
+- Ressources : **2 vCPU, 2 Go de RAM, 20 Go de disque** suffisent pour démarrer. Prévoir davantage si vous scannez de grands réseaux.
+- Une adresse IPv4 publique fixe.
+
+**Nom de domaine**
+- Un nom de domaine ou sous-domaine dédié (ex. `ipam.exemple.fr`) dont l'enregistrement DNS **A** (et **AAAA** si IPv6) pointe vers l'adresse du VPS **avant** le premier démarrage : Caddy en a besoin pour obtenir le certificat HTTPS.
+
+**Réseau**
+- Ports **80** et **443** (TCP, et 443 UDP pour HTTP/3) ouverts vers Internet. Le port 80 sert à la validation Let's Encrypt et à la redirection vers HTTPS.
+- Le port 22 (SSH) pour l'administration.
+
+**Logiciels**
+- Docker Engine et le plugin Docker Compose **v2** (commande `docker compose`, pas `docker-compose`). Voir l'étape 3.
+
+---
+
+## 3. Préparer le serveur
+
+Connectez-vous en SSH puis suivez ces étapes (exemple Ubuntu / Debian).
+
+### 3.1 Mises à jour et utilisateur d'administration
+
+```bash
+sudo apt update && sudo apt full-upgrade -y
+sudo apt install -y unattended-upgrades ufw fail2ban git rsync curl
+sudo dpkg-reconfigure -plow unattended-upgrades      # mises à jour de sécurité automatiques
+```
+
+Ne travaillez pas en `root` : créez un utilisateur dédié, autorisez votre clé SSH, puis désactivez la connexion SSH par mot de passe et par `root` (`PasswordAuthentication no` et `PermitRootLogin no` dans `/etc/ssh/sshd_config.d/`, puis `sudo systemctl reload ssh`). **Testez la connexion avec le nouvel utilisateur dans un second terminal avant de fermer la session.**
+
+### 3.2 Pare-feu
+
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw allow 443/udp
+sudo ufw enable
+sudo ufw status
+```
+
+> ⚠️ Docker ajoute ses propres règles `iptables` et **contourne UFW** pour les ports qu'il publie. C'est sans conséquence ici : seuls 80 et 443 sont publiés, et la base de données n'est publiée nulle part. **Ne publiez jamais de port supplémentaire** (ex. 3306) sans avoir compris ce point.
+
+### 3.3 Installer Docker
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker "$USER"      # puis se déconnecter / reconnecter
+docker --version && docker compose version
+```
+
+> Appartenir au groupe `docker` équivaut à disposer des droits `root` sur le serveur : ne l'accordez qu'aux administrateurs.
+
+---
+
+## 4. Installer IPAM
+
+### 4.1 Récupérer le code
+
+Depuis un dépôt Git :
+
+```bash
+sudo mkdir -p /opt/ipam && sudo chown "$USER": /opt/ipam
+git clone <url-de-votre-depot> /opt/ipam
+```
+
+ou depuis votre poste, sans Git :
+
+```bash
+rsync -av --exclude node_modules --exclude build --exclude dist --exclude '.env' \
+  ./ipam/ utilisateur@ipam.exemple.fr:/opt/ipam/
+```
+
+### 4.2 Configurer l'environnement
+
+```bash
+cd /opt/ipam/deploy
+cp .env.example .env
+chmod 600 .env
+```
+
+Générez des secrets robustes (l'hexadécimal évite tout problème de caractères spéciaux) :
+
+```bash
+echo "MARIADB_ROOT_PASSWORD=$(openssl rand -hex 24)"
+echo "MARIADB_PASSWORD=$(openssl rand -hex 24)"
+echo "APP_KEY=$(openssl rand -hex 32)"
+echo "ADMIN_INITIAL_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
+```
+
+Éditez ensuite `.env` (`nano .env`) et renseignez :
+
+| Variable | À renseigner |
+|---|---|
+| `DOMAIN` | votre nom de domaine, ex. `ipam.exemple.fr` |
+| `ACME_EMAIL` | une adresse e-mail valide (alertes d'expiration Let's Encrypt) |
+| `MARIADB_ROOT_PASSWORD`, `MARIADB_PASSWORD` | les valeurs générées ci-dessus |
+| `APP_KEY` | la valeur générée ci-dessus — **à sauvegarder impérativement** (voir §7) |
+| `ADMIN_INITIAL_PASSWORD` | mot de passe temporaire du premier compte (12 caractères minimum) |
+| `ADMIN_INITIAL_EMAIL` | (facultatif) adresse du premier compte ; défaut `admin@domain.com` |
+
+> 🔐 **Ne mettez jamais `.env` dans Git** (il est déjà ignoré) et ne le partagez pas. `APP_KEY` chiffre les sessions et les secrets enregistrés dans l'application (mot de passe SMTP, compte de service LDAP, secrets SSO). **Si vous la perdez ou la changez, ces secrets deviennent illisibles** et il faudra les ressaisir ; les sessions ouvertes sont invalidées.
+
+### 4.3 Démarrer
+
+```bash
+cd /opt/ipam/deploy
+docker compose up -d --build
+```
+
+Le premier démarrage compile l'interface et l'API (quelques minutes), démarre MariaDB, puis l'API applique automatiquement les **migrations** et crée le **compte administrateur initial** (uniquement si la base est vide). Suivi :
+
+```bash
+docker compose ps                 # les trois services doivent être « Up » (backend et db « healthy »)
+docker compose logs -f backend    # Ctrl+C pour quitter
+docker compose logs -f web        # obtention du certificat HTTPS
+```
+
+Ouvrez `https://ipam.exemple.fr` : la page de connexion s'affiche avec un certificat valide. Si le certificat n'est pas encore émis, patientez une minute ou consultez §10.
+
+---
+
+## 5. Première connexion et configuration
+
+1. Connectez-vous avec `ADMIN_INITIAL_EMAIL` (ou `admin@domain.com`) et `ADMIN_INITIAL_PASSWORD`.
+2. L'application impose immédiatement de **choisir un nouveau mot de passe** (12 caractères minimum) et, si vous avez gardé `admin@domain.com`, **une nouvelle adresse e-mail**. Toute l'API reste bloquée tant que ce changement n'est pas fait.
+3. Vous pouvez ensuite retirer `ADMIN_INITIAL_PASSWORD` de votre historique shell et **le remplacer dans `.env` par une valeur sans importance** : il n'est utilisé qu'à la création du compte (et pour la réinitialisation d'urgence, §10).
+
+Configuration recommandée, dans **Administration** :
+
+| Où | Pourquoi |
+|---|---|
+| **Utilisateurs / Groupes / Autorisations** | Créer des comptes nominatifs. Par défaut un utilisateur est en **lecture seule** ; les droits d'écriture viennent des groupes. Réservez le statut super-utilisateur à peu de personnes. |
+| **Paramètres généraux › Paramètres e-mails** | Serveur SMTP (STARTTLS ou TLS ; l'authentification sans chiffrement est refusée). Le serveur doit être joignable depuis le VPS. |
+| **Paramètres généraux › Connexion (LDAP / SSO)** | Connexion par annuaire, Microsoft Entra ID ou Google Workspace. |
+
+**LDAP / SSO derrière ce déploiement**
+- Dans les formulaires Microsoft et Google, l'**URL publique** est `https://ipam.exemple.fr` (https obligatoire).
+- L'**URI de redirection** à déclarer chez le fournisseur est affichée dans la page (`https://ipam.exemple.fr/api/auth/sso/microsoft/callback`, ou `…/google/callback`).
+- Depuis le VPS, l'API doit atteindre `login.microsoftonline.com` / `accounts.google.com` (sortie Internet, autorisée par défaut) et votre annuaire LDAP (port 636 ou 389 + STARTTLS). Un annuaire situé dans un réseau privé nécessite un accès réseau depuis le VPS (VPN site-à-site, WireGuard…).
+- Testez avec le bouton « Tester la connexion » avant d'activer, et gardez toujours un compte local super-utilisateur en secours.
+
+---
+
+## 6. Exploitation courante
+
+Toutes les commandes se lancent depuis `/opt/ipam/deploy`.
+
+```bash
+docker compose ps                        # état des services
+docker compose logs --tail 100 backend   # derniers journaux de l'API (idem : web, db)
+docker compose restart backend           # redémarrer un service
+docker compose stop                      # arrêter (les données sont conservées)
+docker compose up -d                     # redémarrer
+```
+
+Les services redémarrent automatiquement (`restart: unless-stopped`) après un redémarrage du serveur ou un incident. Les journaux sont limités en taille (5 fichiers de 10 Mo par service).
+
+### 6.1 Mettre à jour IPAM
+
+```bash
+cd /opt/ipam/deploy
+./backup.sh                              # 1. sauvegarde AVANT toute mise à jour
+git -C /opt/ipam pull                    # 2. nouveau code (ou rsync depuis votre poste)
+docker compose up -d --build             # 3. reconstruit et redémarre ; les migrations s'appliquent seules
+docker compose logs --tail 30 backend    # 4. vérifier : « Migrated » / « Already up to date », puis « started HTTP server »
+docker image prune -f                    # 5. (facultatif) supprimer les anciennes images
+```
+
+La coupure est de quelques secondes (redémarrage de l'API). Les migrations sont **appliquées automatiquement mais jamais annulées automatiquement** : pour revenir en arrière après une mise à jour qui a modifié la base, restaurez la sauvegarde faite à l'étape 1 (§7.2) avec l'ancienne version du code.
+
+### 6.2 Mettre à jour les images de base (sécurité)
+
+Les images `mariadb`, `caddy` et `node` reçoivent des correctifs de sécurité. Une fois par mois environ :
+
+```bash
+cd /opt/ipam/deploy
+./backup.sh
+docker compose pull db                   # nouvelle version de MariaDB (mêmes numéro majeur/mineur : 11.4)
+docker compose build --pull              # reconstruit backend et web sur des images de base à jour
+docker compose up -d
+```
+
+### 6.3 Surveillance
+
+- Le service `backend` a un contrôle de santé (`docker compose ps` affiche « healthy »). Surveillez `https://ipam.exemple.fr/api/health` (réponse `{"status":"ok"}`) avec un service externe (UptimeRobot, Uptime Kuma…).
+- Surveillez l'espace disque (`df -h`, `docker system df`) et l'expiration du certificat (renouvellement automatique par Caddy).
+
+---
+
+## 7. Sauvegardes et restauration
+
+### 7.1 Que sauvegarder ?
+
+| Élément | Importance | Comment |
+|---|---|---|
+| **Base de données** (sites, sous-réseaux, IP, utilisateurs, audit…) | critique | `./backup.sh` |
+| **`deploy/.env`** (dont **`APP_KEY`**) | critique | copie chiffrée, hors du serveur (gestionnaire de mots de passe, coffre) |
+| Volume `caddy-data` (certificats) | facultatif | Caddy réémet les certificats ; utile seulement pour éviter les limites Let's Encrypt |
+
+### 7.2 Sauvegarde
+
+```bash
+cd /opt/ipam/deploy
+./backup.sh                                     # → deploy/backups/ipam-AAAAMMJJTHHMMSSZ.sql.gz
+BACKUP_DIR=/srv/sauvegardes BACKUP_KEEP=30 ./backup.sh
+```
+
+Le script produit un dump compressé, refuse un dump vide, et ne conserve que les N plus récents (14 par défaut). Automatisez-le (cron, tous les jours à 02:30) :
+
+```bash
+crontab -e
+30 2 * * *  /opt/ipam/deploy/backup.sh >> /var/log/ipam-backup.log 2>&1
+```
+
+> ⚠️ Une sauvegarde qui reste **sur le même serveur** ne protège pas d'une perte du VPS. Copiez-les régulièrement ailleurs (autre serveur, stockage objet), de préférence **chiffrées** (`age`, `gpg`, `restic`, `borg`…), par exemple :
+> `rsync -av /opt/ipam/deploy/backups/ sauvegarde@autre-serveur:/sauvegardes/ipam/`
+
+### 7.3 Restauration
+
+À faire sur un serveur où la pile est démarrée (`docker compose up -d`) avec le **même `APP_KEY`** que celui de la sauvegarde.
+
+```bash
+cd /opt/ipam/deploy
+docker compose stop web backend                       # plus d'écritures pendant la restauration
+docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" \
+  -e "DROP DATABASE IF EXISTS ipam; CREATE DATABASE ipam CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON ipam.* TO ipam@\"%\";"'
+gzip -dc backups/ipam-AAAAMMJJTHHMMSSZ.sql.gz | \
+  docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" ipam'
+docker compose start backend web
+```
+
+Vérifiez ensuite la connexion et quelques données. **Faites un essai de restauration sur un serveur de test avant d'en avoir besoin.**
+
+### 7.4 Reprendre des données depuis un environnement de développement
+
+Faites un dump de la base de développement (`mariadb-dump`), restaurez-le comme ci-dessus, et **réutilisez le même `APP_KEY`** si vous voulez conserver les secrets déjà saisis (SMTP, LDAP, SSO) ; sinon ressaisissez-les dans l'interface.
+
+---
+
+## 8. Scans réseau depuis Docker
+
+Les scans (état, découverte ping / nmap / SNMP) partent **du conteneur `backend`**, donc du réseau du VPS :
+
+- Ils n'atteignent que les réseaux **routables depuis le VPS**. Pour scanner un réseau d'entreprise privé, reliez le VPS à ce réseau (VPN WireGuard / IPsec sur l'hôte) : le conteneur passe par les routes de l'hôte.
+- **Ping** : fonctionne (sockets ICMP non privilégiés). **nmap** : le conteneur ne s'exécute pas en root, nmap utilise donc des sondes TCP plutôt qu'ICMP/ARP ; les résultats sont moins complets qu'un scan ARP local. Pour la découverte, préférez le mode **ping**, ou **SNMP** (lecture de la table ARP d'un routeur / switch).
+- **SNMP** : le trafic UDP sortant du conteneur est translaté (NAT) ; les réponses reviennent normalement. Autorisez l'IP du VPS côté équipements.
+- La découverte de gros sous-réseaux est bornée par `SCAN_MAX_HOSTS` (1024 par défaut) et `SCAN_CONCURRENCY`, réglables dans `.env`.
+
+Ne scannez que des réseaux qui vous appartiennent ou pour lesquels vous avez une autorisation écrite.
+
+---
+
+## 9. Sécurité
+
+### 9.1 Ce que le déploiement met en place
+
+- **HTTPS partout** : certificat Let's Encrypt automatique et renouvelé, redirection HTTP → HTTPS, HSTS, TLS moderne (Caddy).
+- **Un seul point d'entrée** : seuls 80 / 443 sont publiés. L'API et la base ne sont pas joignables depuis Internet ; la base est de plus sur un réseau Docker **interne** (sans accès sortant).
+- **Conteneurs durcis** : API non-root, systèmes de fichiers en lecture seule, toutes les capacités Linux retirées (sauf le strict nécessaire), `no-new-privileges`, journaux bornés.
+- **En-têtes de sécurité** : CSP stricte pour l'interface, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
+- **IP réelle des clients** : l'API ne fait confiance à `X-Forwarded-For` que s'il vient du proxy Caddy ; un client ne peut donc pas usurper son IP pour contourner les limites de tentatives (5 échecs de connexion / 15 min, etc.).
+- **Aucun secret dans les images ni dans Git** : tout passe par `.env` (droits 600).
+- **Pas de mot de passe connu** : en production, le compte initial exige un mot de passe fourni par vous (12 caractères minimum), à changer à la première connexion.
+- Cookies de session `Secure`, `HttpOnly`, `SameSite=Strict` ; protection CSRF ; mots de passe hachés avec argon2id.
+
+### 9.2 À faire de votre côté
+
+- [ ] SSH par clé uniquement, `root` désactivé, pare-feu actif (§3), `fail2ban`, mises à jour automatiques.
+- [ ] Sauvegardes **hors serveur**, chiffrées, et **testées** (§7). `APP_KEY` sauvegardée séparément.
+- [ ] Mises à jour régulières : système (`apt`), images Docker (§6.2), application (§6.1).
+- [ ] Comptes nominatifs, super-utilisateurs en petit nombre ; le compte initial remplacé et son mot de passe changé.
+- [ ] Surveillance de disponibilité et de l'expiration des certificats.
+- [ ] Ne jamais publier de port supplémentaire ; n'ajouter au groupe `docker` que des administrateurs de confiance.
+
+### 9.3 Restreindre l'accès à certaines adresses (recommandé si possible)
+
+Si l'application n'est utilisée que depuis votre entreprise / un VPN, limitez l'accès par IP dans `deploy/Caddyfile`, juste après la ligne `{$DOMAIN} {` :
+
+```caddyfile
+	@interdit not remote_ip 203.0.113.0/24 198.51.100.7
+	respond @interdit "Accès refusé" 403
+```
+
+puis `docker compose restart web`. (Remplacez par vos plages ; `remote_ip` voit l'IP réelle du client, sans passer par un CDN.)
+
+### 9.4 Limites connues
+
+- Pas d'authentification multifacteur propre à IPAM (utilisez celle de votre fournisseur SSO).
+- Une session déjà ouverte reste valable jusqu'à son expiration (2 h) ; la désactivation d'un compte, elle, est immédiate.
+- Les dépendances de l'API (AdonisJS 6) signalent des alertes `npm audit` connues (voir `README.md`) ; leur correction passe par une migration vers AdonisJS 7.
+
+---
+
+## 10. Dépannage
+
+| Symptôme | Cause probable | Que faire |
+|---|---|---|
+| `docker compose up` s'arrête sur « définir XXX dans .env » | variable obligatoire manquante | compléter `deploy/.env` |
+| Le navigateur affiche une erreur de certificat | DNS pas encore propagé, ports 80/443 fermés, ou certificat en cours d'émission | `dig +short ipam.exemple.fr` doit renvoyer l'IP du VPS ; vérifier UFW et le pare-feu du fournisseur ; `docker compose logs web` |
+| Caddy : « too many certificates » / limite Let's Encrypt | trop de tentatives récentes | attendre (limite horaire / hebdomadaire) ; ne pas supprimer le volume `caddy-data` inutilement |
+| Erreur 502 / « Bad Gateway » | l'API n'est pas prête ou a planté | `docker compose ps` et `docker compose logs --tail 100 backend` |
+| `backend` redémarre en boucle : « ADMIN_INITIAL_PASSWORD est obligatoire » | base vide et variable absente ou trop courte | renseigner `ADMIN_INITIAL_PASSWORD` (≥ 12 caractères) dans `.env`, puis `docker compose up -d` |
+| `backend` : « Access denied for user 'ipam' » | `MARIADB_PASSWORD` modifié **après** le premier démarrage (MariaDB ne relit ces variables qu'à l'initialisation du volume) | remettre l'ancien mot de passe, ou : `docker compose exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "ALTER USER ipam@\"%\" IDENTIFIED BY \"NOUVEAU\""'` avec la même valeur dans `.env` |
+| Connexion impossible / « Jeton CSRF invalide » | accès en HTTP ou par une autre adresse que `DOMAIN` | utiliser l'URL `https://DOMAIN` ; vider les cookies du site |
+| Secrets SMTP / LDAP / SSO « illisibles » | `APP_KEY` modifiée | remettre l'ancienne clé, sinon ressaisir les secrets dans l'interface |
+| Trop de tentatives de connexion (429) | limite anti-force brute atteinte | attendre 30 min, ou redémarrer l'API : `docker compose restart backend` (compteurs en base : `docker compose exec db …`) |
+| Un scan nmap trouve peu d'hôtes | nmap sans privilèges (sondes TCP) | utiliser le scan **ping** ou **SNMP** (§8) |
+| Manque d'espace disque | images / journaux / sauvegardes | `docker system df`, `docker image prune -f`, réduire `BACKUP_KEEP` |
+
+### Mot de passe du super-utilisateur perdu
+
+Depuis le serveur (accès `docker`), la commande suivante remet **le premier super-utilisateur** aux identifiants `ADMIN_INITIAL_EMAIL` / `ADMIN_INITIAL_PASSWORD` du `.env` (avec changement obligatoire à la prochaine connexion) :
+
+```bash
+cd /opt/ipam/deploy
+docker compose exec -e ADMIN_RESET=1 backend node ace db:seed --files database/seeders/admin_reset_seeder.js
+```
+
+Choisissez d'abord un nouveau `ADMIN_INITIAL_PASSWORD` dans `.env` puis `docker compose up -d backend` pour qu'il soit pris en compte. Elle n'est jamais exécutée automatiquement : sans `ADMIN_RESET=1`, le script ne fait rien.
+
+### Commandes utiles
+
+```bash
+docker compose exec db sh -c 'mariadb -uipam -p"$MARIADB_PASSWORD" ipam'   # console SQL (lecture / diagnostic)
+docker compose exec backend sh                                              # shell dans l'API
+docker compose config                                                       # configuration finale interprétée
+curl -I https://ipam.exemple.fr                                             # en-têtes de sécurité
+```
+
+---
+
+## 11. Référence des variables
+
+Fichier `deploy/.env` :
+
+| Variable | Obligatoire | Description |
+|---|:-:|---|
+| `DOMAIN` | ✔ | nom de domaine public (certificat HTTPS) |
+| `ACME_EMAIL` | ✔ | e-mail de contact Let's Encrypt |
+| `MARIADB_ROOT_PASSWORD` | ✔ | mot de passe root de MariaDB (sauvegardes, maintenance) |
+| `MARIADB_PASSWORD` | ✔ | mot de passe de l'utilisateur applicatif `ipam` (droits limités à sa base) |
+| `APP_KEY` | ✔ | clé de chiffrement de l'application (`openssl rand -hex 32`) — **à sauvegarder** |
+| `ADMIN_INITIAL_PASSWORD` | ✔ | mot de passe temporaire du compte initial (≥ 12 caractères) |
+| `ADMIN_INITIAL_EMAIL` | | e-mail du compte initial (défaut `admin@domain.com`) |
+| `LOG_LEVEL` | | `info` (défaut), `warn`, `debug`… |
+| `SCAN_MAX_HOSTS` | | nombre maximal d'hôtes par scan (défaut 1024) |
+| `SCAN_CONCURRENCY` | | sondes simultanées (défaut 32) |
+| `HTTP_PORT`, `HTTPS_PORT` | | ports publiés sur l'hôte (80 / 443) — à ne changer que pour un essai local |
+
+Variables gérées par `docker-compose.yml` (à ne pas modifier sans raison) : `NODE_ENV=production`, `SESSION_DRIVER=cookie`, `LIMITER_STORE=database`, `TRUSTED_PROXIES` (proxys autorisés à fournir `X-Forwarded-For`), `DB_*`.
+
+**Essai en local** (sans domaine) : dans `.env`, mettre `DOMAIN=localhost`, `HTTP_PORT=8080`, `HTTPS_PORT=8443`, puis ouvrir `https://localhost:8443` (Caddy émet un certificat local que le navigateur signalera comme non fiable).
+
+---
+
+## 12. Désinstallation
+
+```bash
+cd /opt/ipam/deploy
+docker compose down          # arrête et supprime les conteneurs ; les DONNÉES sont conservées (volumes)
+docker compose down -v       # ⚠️ supprime AUSSI les volumes : base de données et certificats perdus définitivement
+```
+
+Faites une sauvegarde (§7.2) avant toute suppression de volumes.

@@ -1,0 +1,18 @@
+export const stateLabels: Record<string, string> = { active: 'Actif', reserved: 'Réservé', offline: 'Hors ligne', dhcp: 'DHCP' }
+export const stateClasses: Record<string, string> = {
+  active: 'bg-green-100 text-green-800',
+  reserved: 'bg-amber-100 text-amber-800',
+  offline: 'bg-slate-200 text-slate-700',
+  dhcp: 'bg-sky-100 text-sky-800',
+}
+export const siteStatusLabels: Record<string, string> = {
+  active: 'Actif', planned: 'Planifié', staging: 'Préparation', decommissioning: 'Démantèlement', retired: 'Retiré',
+}
+export const rackStatusLabels: Record<string, string> = {
+  active: 'Actif', planned: 'Planifié', reserved: 'Réservé', available: 'Disponible', deprecated: 'Obsolète',
+}
+export const deviceStatusLabels: Record<string, string> = {
+  active: 'Actif', planned: 'Planifié', staged: 'Préparé', failed: 'En panne', inventory: 'Inventaire', decommissioning: 'Démantèlement', offline: 'Hors ligne',
+}
+export const barColor = (p: number) => (p >= 90 ? 'bg-red-500' : p >= 70 ? 'bg-amber-500' : 'bg-green-500')
+export const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString('fr-FR') : '—')

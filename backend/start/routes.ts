@@ -1,0 +1,93 @@
+import router from '@adonisjs/core/services/router'
+import { middleware } from '#start/kernel'
+import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle } from '#start/limiter'
+import { requires } from '#middleware/can_middleware'
+
+const AuthController = () => import('#controllers/auth_controller')
+const RacksController = () => import('#controllers/racks_controller')
+const SubnetsController = () => import('#controllers/subnets_controller')
+const ScansController = () => import('#controllers/scans_controller')
+
+router
+  .group(() => {
+    router.get('health', async () => ({ status: 'ok' }))
+    router.post('auth/login', [AuthController, 'login'])
+
+    // Connexion externe (LDAP, Microsoft, Google) : routes publiques, protégées par des limites de tentatives
+    router.get('auth/providers', '#controllers/external_auth_controller.providers')
+    router
+      .group(() => {
+        router.post('auth/ldap/login', '#controllers/external_auth_controller.ldapLogin')
+        router.get('auth/sso/:type/start', '#controllers/external_auth_controller.ssoStart')
+        router.get('auth/sso/:type/callback', '#controllers/external_auth_controller.ssoCallback')
+        router.post('auth/sso/exchange', '#controllers/external_auth_controller.ssoExchange')
+      })
+      .use(externalLoginThrottle)
+
+    router
+      .group(() => {
+        router.get('auth/me', [AuthController, 'me'])
+        router.post('auth/logout', [AuthController, 'logout'])
+        router.post('auth/credentials', [AuthController, 'changeCredentials'])
+
+      })
+      .use(middleware.auth())
+
+    // Tout le reste est inaccessible tant que les identifiants par défaut n'ont pas été changés
+    router
+      .group(() => {
+        // --- Sans droit particulier : chaque contrôleur ne renvoie que ce que l'utilisateur peut consulter
+        router.get('stats', '#controllers/stats_controller')
+        router.get('search', '#controllers/search_controller')
+
+        // --- Administration (comptes, groupes, autorisations, SMTP, journal d'audit) : super-utilisateurs uniquement
+        router
+          .group(() => {
+            router.get('admin/smtp', '#controllers/smtp_controller.show')
+            router.put('admin/smtp', '#controllers/smtp_controller.update')
+            router.post('admin/smtp/test', '#controllers/smtp_controller.test').use(smtpTestThrottle)
+            router.get('audit-logs', '#controllers/audit_logs_controller.index')
+            router.get('admin/auth-providers', '#controllers/auth_providers_controller.index')
+            router.put('admin/auth-providers/:type', '#controllers/auth_providers_controller.update')
+            router.post('admin/auth-providers/:type/test', '#controllers/auth_providers_controller.test').use(authTestThrottle)
+            router.get('admin/object-types', '#controllers/object_permissions_controller.types')
+            router.resource('users', '#controllers/users_controller').apiOnly()
+            router.resource('groups', '#controllers/groups_controller').apiOnly()
+            router.resource('object-permissions', '#controllers/object_permissions_controller').apiOnly()
+          })
+          .use(middleware.superuser())
+
+        // --- Ressources CRUD : le droit (view/add/change/delete + contraintes) est contrôlé dans ResourceController
+        router.resource('vlans', '#controllers/vlans_controller').apiOnly()
+        router.get('custom-fields/definitions', '#controllers/custom_fields_controller.definitions').use(requires(['view', 'ip_address']))
+        router.resource('custom-fields', '#controllers/custom_fields_controller').apiOnly() // super-utilisateurs (type non attribuable)
+        router.resource('site-groups', '#controllers/site_groups_controller').apiOnly()
+        router.resource('sites', '#controllers/sites_controller').apiOnly()
+        router.resource('manufacturers', '#controllers/manufacturers_controller').apiOnly()
+        router.resource('device-roles', '#controllers/device_roles_controller').apiOnly()
+        router.resource('rack-roles', '#controllers/rack_roles_controller').apiOnly()
+        router.resource('device-types', '#controllers/device_types_controller').apiOnly()
+        router.resource('devices', '#controllers/devices_controller').apiOnly()
+        router.resource('ip-addresses', '#controllers/ip_addresses_controller').apiOnly()
+
+        router.resource('racks', RacksController).apiOnly()
+        router.get('racks/:id/elevation', [RacksController, 'elevation']).use(requires(['view', 'rack']))
+        router.get('racks/:id/reservations', [RacksController, 'reservations']).use(requires(['view', 'rack_reservation']))
+        router.post('racks/:id/reservations', [RacksController, 'addReservation']).use(requires(['add', 'rack_reservation']))
+        router.delete('rack-reservations/:id', [RacksController, 'removeReservation']).use(requires(['delete', 'rack_reservation']))
+
+        router.resource('subnets', SubnetsController).apiOnly()
+        router.get('subnets/:id/free', [SubnetsController, 'free']).use(requires(['view', 'subnet'], ['view', 'ip_address']))
+        router.get('subnets/:id/map', [SubnetsController, 'map']).use(requires(['view', 'subnet'], ['view', 'ip_address']))
+        router.post('subnets/:id/split', [SubnetsController, 'split']).use(requires(['split', 'subnet']))
+        router.get('subnets/:id/changelog', [SubnetsController, 'changelog']).use(requires(['view', 'subnet'], ['view', 'ip_address']))
+
+        router.get('subnets/:id/scans', [ScansController, 'forSubnet']).use(requires(['view', 'subnet']))
+        router.post('subnets/:id/scans', [ScansController, 'start']).use([requires(['scan', 'subnet']), scanThrottle])
+        router.get('scans/:id', [ScansController, 'show']).use(requires(['view', 'subnet']))
+        router.post('scans/:id/apply', [ScansController, 'apply']).use(requires(['scan', 'subnet'], ['add', 'ip_address']))
+      })
+      .use([middleware.auth(), middleware.credentials()])
+  })
+  .prefix('/api')
+  .use(throttle)
