@@ -3,6 +3,17 @@ import { defineConfig } from '@adonisjs/core/app'
 export default defineConfig({
   /*
   |--------------------------------------------------------------------------
+  | Meta files
+  |--------------------------------------------------------------------------
+  |
+  | Fichiers non-TypeScript à copier tels quels dans le dossier de compilation
+  | (sans quoi ils seraient absents de l'image Docker de production).
+  |
+  */
+  metaFiles: [{ pattern: 'resources/**', reloadServer: false }],
+
+  /*
+  |--------------------------------------------------------------------------
   | Experimental flags
   |--------------------------------------------------------------------------
   |

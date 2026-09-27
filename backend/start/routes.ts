@@ -40,6 +40,7 @@ router
         // --- Sans droit particulier : chaque contrôleur ne renvoie que ce que l'utilisateur peut consulter
         router.get('stats', '#controllers/stats_controller')
         router.get('search', '#controllers/search_controller')
+        router.get('tools/mac-vendor', '#controllers/tools_controller.macVendor')
 
         // --- Administration (comptes, groupes, autorisations, SMTP, journal d'audit) : super-utilisateurs uniquement
         router

@@ -46,7 +46,7 @@ test.group('rbac', (group) => {
 
   test('utilisateur sans autorisation : lecture seule par défaut, 403 sur TOUTE écriture et sur tout le reste', async ({ client, assert }) => {
     const user = await mkUser()
-    const allowed = new Set(['GET /api/health', 'POST /api/auth/login', 'GET /api/auth/me', 'POST /api/auth/logout', 'POST /api/auth/credentials', 'GET /api/stats', 'GET /api/search',
+    const allowed = new Set(['GET /api/health', 'POST /api/auth/login', 'GET /api/auth/me', 'POST /api/auth/logout', 'POST /api/auth/credentials', 'GET /api/stats', 'GET /api/search', 'GET /api/tools/mac-vendor',
       // connexion externe : routes publiques par nature (leurs propres contrôles sont testés dans external_auth.spec.ts)
       'GET /api/auth/providers', 'POST /api/auth/ldap/login', 'GET /api/auth/sso/:type/start', 'GET /api/auth/sso/:type/callback', 'POST /api/auth/sso/exchange'])
     const routes: { method: string; pattern: string }[] = []

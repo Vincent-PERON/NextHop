@@ -1,4 +1,4 @@
-import { Boxes, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, LayoutDashboard } from 'lucide-vue-next'
+import { Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, LayoutDashboard } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -7,12 +7,18 @@ export interface NavItem { label: string; icon: any; to?: string; children?: Nav
 export interface NavSection { title: string; items: NavItem[] }
 
 export const appNav: NavSection[] = [
-  { title: 'IPAM', items: [
+  { title: '', items: [
     { to: '/', label: 'Tableau de bord', icon: LayoutDashboard },
+  ] },
+  { title: 'IPAM', items: [
     { to: '/subnets', label: 'Sous-réseaux', icon: Network, perms: [['view', 'subnet']] },
   ] },
   { title: 'Baies', items: [
     { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },
+  ] },
+  { title: 'Outils', items: [
+    { to: '/tools/subnet-calculator', label: 'Calculateur de masque', icon: Calculator },
+    { to: '/tools/mac-vendor', label: 'Recherche vendeur MAC', icon: Fingerprint },
   ] },
 ]
 
