@@ -13,6 +13,7 @@ export default class Rack extends BaseModel {
   @column() declare name: string
   @column() declare siteId: number
   @column() declare facilityId: string | null
+  @column() declare location: string | null
   @column() declare status: 'active' | 'planned' | 'reserved' | 'available' | 'deprecated'
   @column() declare roleId: number | null
   @column() declare serial: string | null

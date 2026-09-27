@@ -17,7 +17,7 @@ const KINDS: { key: Kind; label: string }[] = [
   { key: 'ips', label: 'Adresses IP' },
   { key: 'vlans', label: 'VLAN' },
   { key: 'sites', label: 'Sites' },
-  { key: 'racks', label: 'Racks' },
+  { key: 'racks', label: 'Baies' },
   { key: 'devices', label: 'Équipements' },
 ]
 
@@ -89,7 +89,7 @@ const columns: Record<string, Column[]> = {
     { key: 'description', label: 'Description' },
   ],
   racks: [
-    { key: 'name', label: 'Rack' },
+    { key: 'name', label: 'Baie' },
     { key: 'site_name', label: 'Site' },
     { key: 'status', label: 'Statut', text: (r) => rackStatusLabels[r.status] ?? r.status },
     { key: 'u_height', label: 'Hauteur', text: (r) => `${r.u_height} U` },
@@ -99,7 +99,7 @@ const columns: Record<string, Column[]> = {
     { key: 'device_type', label: 'Type' },
     { key: 'role', label: 'Rôle' },
     { key: 'site_name', label: 'Site' },
-    { key: 'rack_name', label: 'Rack' },
+    { key: 'rack_name', label: 'Baie' },
     { key: 'management_ip', label: 'IP de gestion' },
     { key: 'status', label: 'Statut', text: (r) => deviceStatusLabels[r.status] ?? r.status },
   ],
@@ -125,7 +125,7 @@ const titles: Record<Kind, string> = {
   ips: 'Résultats (liste des adresses IP)',
   vlans: 'Résultats (liste des VLAN)',
   sites: 'Résultats (liste des sites)',
-  racks: 'Résultats (liste des racks)',
+  racks: 'Résultats (liste des baies)',
   devices: 'Résultats (liste des équipements)',
 }
 const colsOf = (k: Kind) => (k === 'ips' ? ipColumns.value : columns[k])
@@ -155,7 +155,7 @@ function exportCsv() {
 </script>
 
 <template>
-  <PageHeader title="Recherche" subtitle="Cherchez un sous-réseau, une adresse IP (exacte, préfixe ou bloc CIDR), un nom d'hôte, une MAC, un VLAN, un site, un rack ou un équipement." />
+  <PageHeader title="Recherche" subtitle="Cherchez un sous-réseau, une adresse IP (exacte, préfixe ou bloc CIDR), un nom d'hôte, une MAC, un VLAN, un site, une baie ou un équipement." />
 
   <form class="card mb-6 p-4" role="search" @submit.prevent="submit">
     <div class="flex flex-wrap gap-2">

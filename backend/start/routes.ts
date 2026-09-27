@@ -5,6 +5,7 @@ import { requires } from '#middleware/can_middleware'
 
 const AuthController = () => import('#controllers/auth_controller')
 const RacksController = () => import('#controllers/racks_controller')
+const DevicesController = () => import('#controllers/devices_controller')
 const SubnetsController = () => import('#controllers/subnets_controller')
 const ScansController = () => import('#controllers/scans_controller')
 
@@ -68,6 +69,11 @@ router
         router.resource('rack-roles', '#controllers/rack_roles_controller').apiOnly()
         router.resource('device-types', '#controllers/device_types_controller').apiOnly()
         router.resource('devices', '#controllers/devices_controller').apiOnly()
+        router.put('devices/:id/move', [DevicesController, 'move']).use(requires(['change', 'device']))
+        router.get('devices/:id/changelog', [DevicesController, 'changelog']).use(requires(['view', 'device']))
+        router.get('devices/:id/image/:face', [DevicesController, 'image']).use(requires(['view', 'device']))
+        router.put('devices/:id/image/:face', [DevicesController, 'uploadImage']).use(requires(['change', 'device']))
+        router.delete('devices/:id/image/:face', [DevicesController, 'removeImage']).use(requires(['change', 'device']))
         router.resource('ip-addresses', '#controllers/ip_addresses_controller').apiOnly()
 
         router.resource('racks', RacksController).apiOnly()

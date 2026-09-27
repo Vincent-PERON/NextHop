@@ -31,10 +31,13 @@ const props = defineProps<{
   perm?: string
   /** Si défini, Ajouter / Modifier ouvrent une page (`<base>/new`, `<base>/<id>`) au lieu du formulaire modal. */
   routeBase?: string
+  /** Si défini (sans routeBase), seul « Modifier » ouvre une page dédiée (`<base>/<id>`) ; Ajouter reste modal. */
+  editRouteBase?: string
 }>()
 
 const auth = useAuth()
 const may = (action: string) => !props.perm || auth.can(action, props.perm)
+const editBase = () => props.editRouteBase ?? props.routeBase
 
 const emit = defineEmits<{ changed: [] }>()
 const rows = ref<Row[]>([])
@@ -141,7 +144,7 @@ defineExpose({ reload: load, openCreate: (prefill?: Record<string, any>) => (edi
             <td class="td whitespace-nowrap text-right">
               <slot name="actions" :row="row" />
               <template v-if="may('change')">
-                <RouterLink v-if="routeBase" :to="`${routeBase}/${row.id}`" class="btn-default btn-sm" aria-label="Modifier"><Pencil :size="12" /></RouterLink>
+                <RouterLink v-if="editBase()" :to="`${editBase()}/${row.id}`" class="btn-default btn-sm" aria-label="Modifier"><Pencil :size="12" /></RouterLink>
                 <button v-else class="btn-default btn-sm" aria-label="Modifier" @click="editing = { row }"><Pencil :size="12" /></button>
               </template>
               <button v-if="may('delete')" class="btn-danger btn-sm ml-1" aria-label="Supprimer" @click="remove(row)"><Trash2 :size="12" /></button>

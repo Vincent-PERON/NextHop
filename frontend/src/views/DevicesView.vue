@@ -13,14 +13,14 @@ const columns = [
   { key: 'role', label: 'Rôle', render: (r: any) => r.role?.name ?? '' },
   { key: 'type', label: 'Type', render: (r: any) => r.device_type?.model ?? '' },
   { key: 'site', label: 'Site', render: (r: any) => r.site?.name ?? '' },
-  { key: 'rack', label: 'Rack' },
+  { key: 'rack', label: 'Baie' },
   { key: 'status', label: 'Statut', render: (r: any) => deviceStatusLabels[r.status] ?? r.status },
   { key: 'management_ip', label: 'IP de gestion' },
 ]
 </script>
 
 <template>
-  <PageHeader title="Équipements" subtitle="Matériel physique, monté ou non dans un rack" />
+  <PageHeader title="Équipements" subtitle="Matériel physique, monté ou non dans une baie" />
   <CrudTable
     resource="devices"
     perm="device"
@@ -31,7 +31,11 @@ const columns = [
     :filters="[{ param: 'site_id', label: 'Site', resource: 'sites' }, { param: 'role_id', label: 'Rôle', resource: 'device-roles' }, { param: 'status', label: 'Statut', options: status }]"
     :initial-q="String(route.query.q ?? '')"
     :key="String(route.query.q ?? '')"
+    edit-route-base="/devices"
   >
+    <template #cell-name="{ row }">
+      <RouterLink :to="`/devices/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ row.name ?? `#${row.id}` }}</RouterLink>
+    </template>
     <template #cell-rack="{ row }">
       <RouterLink v-if="row.rack" :to="`/racks/${row.rack.id}`" class="text-brand-600 hover:underline">{{ row.rack.name }}</RouterLink>
       <span v-if="row.position !== null"> · U{{ row.position }} {{ row.face === 'rear' ? '(arrière)' : '(avant)' }}</span>

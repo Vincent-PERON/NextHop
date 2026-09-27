@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { Trash2 } from 'lucide-vue-next'
+import { ChevronsRight, Download, House, MapPin, Trash2 } from 'lucide-vue-next'
 import { api, ApiError } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import RackElevation from '@/components/RackElevation.vue'
+import RackExportModal from '@/components/RackExportModal.vue'
 import FormModal from '@/components/FormModal.vue'
 import { deviceFields } from '@/composables/deviceFields'
 import { rackStatusLabels, deviceStatusLabels } from '@/composables/useIp'
@@ -16,9 +17,32 @@ const router = useRouter()
 const auth = useAuth()
 const data = ref<any>(null)
 const addDevice = ref<null | Record<string, any>>(null)
-const editDevice = ref<any>(null)
+const exporting = ref(false)
 const resUnits = ref('')
 const resDesc = ref('')
+const canMoveDevice = computed(() => auth.can('change', 'device'))
+
+// ---- mode d'affichage des équipements dans l'élévation (préférence mémorisée sur cet appareil)
+type DisplayMode = 'both' | 'image' | 'label'
+const displayModes: { value: DisplayMode; label: string }[] = [
+  { value: 'both', label: 'Image + étiquette' },
+  { value: 'image', label: 'Image seule' },
+  { value: 'label', label: 'Étiquette seule' },
+]
+const displayMode = ref<DisplayMode>('both')
+try {
+  const saved = localStorage.getItem('nexthop-rack-display')
+  if (saved === 'both' || saved === 'image' || saved === 'label') displayMode.value = saved
+} catch {
+  // stockage local indisponible (navigation privée…) : on reste sur le réglage par défaut
+}
+watch(displayMode, (v) => {
+  try {
+    localStorage.setItem('nexthop-rack-display', v)
+  } catch {
+    // idem : tant pis, la préférence ne sera simplement pas mémorisée
+  }
+})
 
 async function load() {
   data.value = await api.get(`/racks/${props.id}/elevation`)
@@ -34,9 +58,17 @@ function pickSlot(face: 'front' | 'rear', unit: number) {
   if (!auth.can('add', 'device')) return
   addDevice.value = { site_id: rack.value.site_id, rack_id: rack.value.id, position: unit, face, status: 'active' }
 }
-async function pickDevice(id: number) {
-  if (!auth.can('change', 'device')) return
-  editDevice.value = await api.get(`/devices/${id}`)
+function pickDevice(id: number) {
+  router.push(`/devices/${id}`)
+}
+async function moveDevice(payload: { id: number; position: number }, face: 'front' | 'rear') {
+  try {
+    await api.put(`/devices/${payload.id}/move`, { position: payload.position, face })
+    toast('Équipement déplacé.')
+    load()
+  } catch (e) {
+    toast(e instanceof ApiError ? e.message : 'Déplacement impossible.', 'error')
+  }
 }
 
 function parseUnits(input: string): number[] | null {
@@ -68,33 +100,54 @@ async function unreserve(id: number) {
   load()
 }
 async function removeRack() {
-  if (!(await confirmDialog('Supprimer le rack', `Supprimer « ${rack.value.name} » ?`))) return
+  if (!(await confirmDialog('Supprimer la baie', `Supprimer « ${rack.value.name} » ?`))) return
   try {
     await api.del(`/racks/${props.id}`)
-    toast('Rack supprimé.')
+    toast('Baie supprimée.')
     router.push('/racks')
   } catch (e) {
     toast(e instanceof ApiError ? e.message : 'Suppression impossible.', 'error')
   }
 }
-const saved = () => { addDevice.value = null; editDevice.value = null; toast('Enregistré.'); load() }
+const saved = () => { addDevice.value = null; toast('Enregistré.'); load() }
 </script>
 
 <template>
   <template v-if="data">
-    <PageHeader :title="rack.name" :subtitle="`${rack.site.name} · ${rack.u_height} U · ${rack.width}″`">
+    <PageHeader :title="rack.name" :subtitle="`${rack.u_height} U · ${rack.width}″`">
+      <template #breadcrumb>
+        <nav class="mb-2 flex items-center gap-1.5 text-sm text-slate-500" aria-label="Fil d'Ariane">
+          <RouterLink to="/" class="text-slate-600 hover:text-slate-900" aria-label="Accueil"><House :size="16" /></RouterLink>
+          <ChevronsRight :size="14" class="text-slate-400" />
+          <RouterLink to="/racks" class="hover:text-slate-900 hover:underline">Baies</RouterLink>
+          <ChevronsRight :size="14" class="text-slate-400" />
+          <RouterLink :to="{ name: 'racks', query: { site_id: rack.site_id } }" class="hover:text-slate-900 hover:underline">{{ rack.site.name }}</RouterLink>
+          <ChevronsRight :size="14" class="text-slate-400" />
+          <span class="text-slate-700">{{ rack.name }}</span>
+        </nav>
+      </template>
+      <template #title-suffix>
+        <span v-if="rack.location" class="badge bg-slate-100 text-slate-700"><MapPin :size="12" class="mr-1" />{{ rack.location }}</span>
+      </template>
       <span class="badge bg-slate-200 text-slate-700">{{ rackStatusLabels[rack.status] }}</span>
       <span v-if="rack.role" class="badge text-white" :style="{ background: '#' + rack.role.color }">{{ rack.role.name }}</span>
-      <RouterLink class="btn-default" to="/racks">Liste des racks</RouterLink>
+      <button class="btn-default" @click="exporting = true"><Download :size="14" /> Exporter</button>
+      <RouterLink class="btn-default" to="/racks">Liste des baies</RouterLink>
       <button v-if="auth.can('delete', 'rack')" class="btn-danger" @click="removeRack"><Trash2 :size="14" /> Supprimer</button>
     </PageHeader>
 
     <div class="grid gap-5 xl:grid-cols-[auto_1fr]">
       <div class="card p-4">
-        <p class="mb-3 text-xs text-slate-500">Cliquez sur une unité libre pour y ajouter un équipement. Zones hachurées : unités réservées ; pointillés : équipement pleine profondeur de l'autre face.</p>
+        <p class="mb-3 text-xs text-slate-500">Cliquez sur une unité libre pour y ajouter un équipement.<span v-if="canMoveDevice"> Glissez un équipement pour le repositionner.</span> Zones hachurées : unités réservées ; pointillés : équipement pleine profondeur de l'autre face.</p>
         <div class="flex flex-wrap gap-6">
-          <div><h3 class="mb-1 text-center text-sm font-semibold">Avant</h3><RackElevation :data="data" face="front" @pick-slot="(u) => pickSlot('front', u)" @pick-device="pickDevice" /></div>
-          <div><h3 class="mb-1 text-center text-sm font-semibold">Arrière</h3><RackElevation :data="data" face="rear" @pick-slot="(u) => pickSlot('rear', u)" @pick-device="pickDevice" /></div>
+          <div>
+            <h3 class="mb-1 text-center text-sm font-semibold">Avant</h3>
+            <RackElevation :data="data" face="front" :display-mode="displayMode" :can-move="canMoveDevice" @pick-slot="(u) => pickSlot('front', u)" @pick-device="pickDevice" @move-device="(p) => moveDevice(p, 'front')" />
+          </div>
+          <div>
+            <h3 class="mb-1 text-center text-sm font-semibold">Arrière</h3>
+            <RackElevation :data="data" face="rear" :display-mode="displayMode" :can-move="canMoveDevice" @pick-slot="(u) => pickSlot('rear', u)" @pick-device="pickDevice" @move-device="(p) => moveDevice(p, 'rear')" />
+          </div>
         </div>
       </div>
 
@@ -112,17 +165,32 @@ const saved = () => { addDevice.value = null; editDevice.value = null; toast('En
           <p v-if="rack.comments" class="mt-2 text-slate-600">{{ rack.comments }}</p>
         </div>
 
+        <div class="card p-4">
+          <h3 class="mb-2 font-semibold">Affichage des équipements</h3>
+          <div class="inline-flex overflow-hidden rounded-lg border border-slate-300 text-xs" role="radiogroup" aria-label="Affichage des équipements">
+            <button
+              v-for="m in displayModes"
+              :key="m.value"
+              type="button"
+              class="px-2 py-1"
+              :class="displayMode === m.value ? 'bg-brand-600 text-white' : 'bg-surface hover:bg-slate-50'"
+              :aria-pressed="displayMode === m.value"
+              @click="displayMode = m.value"
+            >{{ m.label }}</button>
+          </div>
+        </div>
+
         <div class="card">
           <h3 class="border-b border-slate-200 px-4 py-2 font-semibold">Équipements ({{ data.devices.length }})</h3>
           <table class="w-full">
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="d in data.devices" :key="d.id" class="cursor-pointer hover:bg-slate-50" @click="pickDevice(d.id)">
+              <tr v-for="d in data.devices" :key="d.id" class="cursor-pointer hover:bg-slate-50" tabindex="0" role="link" @click="pickDevice(d.id)" @keydown.enter="pickDevice(d.id)">
                 <td class="td"><span class="mr-2 inline-block h-3 w-3 rounded-sm" :style="{ background: '#' + d.role_color }" />{{ d.name ?? d.model }}</td>
                 <td class="td text-slate-500">{{ d.manufacturer }} {{ d.model }}</td>
                 <td class="td">{{ d.position !== null ? `U${d.position} · ${d.u_height}U · ${d.face === 'rear' ? 'arrière' : 'avant'}` : '0U' }}</td>
                 <td class="td text-slate-500">{{ deviceStatusLabels[d.status] }}</td>
               </tr>
-              <tr v-if="!data.devices.length"><td class="td py-6 text-center text-slate-400">Rack vide.</td></tr>
+              <tr v-if="!data.devices.length"><td class="td py-6 text-center text-slate-400">Baie vide.</td></tr>
             </tbody>
           </table>
         </div>
@@ -145,6 +213,6 @@ const saved = () => { addDevice.value = null; editDevice.value = null; toast('En
     </div>
 
     <FormModal v-if="addDevice" title="Ajouter un équipement" :fields="deviceFields" :initial="addDevice" :submit="(p) => api.post('/devices', p)" @close="addDevice = null" @saved="saved" />
-    <FormModal v-if="editDevice" title="Modifier l'équipement" :fields="deviceFields" :initial="editDevice" :submit="(p) => api.put(`/devices/${editDevice.id}`, p)" @close="editDevice = null" @saved="saved" />
+    <RackExportModal v-if="exporting" :data="data" :display-mode="displayMode" @close="exporting = false" />
   </template>
 </template>

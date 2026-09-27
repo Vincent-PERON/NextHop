@@ -7,6 +7,7 @@ export const rackValidator = vine.compile(
       name: vine.string().trim().minLength(1).maxLength(100),
       site_id: id(),
       facility_id: optText(50),
+      location: optText(100),
       status: vine.enum(['active', 'planned', 'reserved', 'available', 'deprecated'] as const),
       role_id: optId(),
       serial: optText(50),
@@ -40,6 +41,16 @@ export const reservationValidator = vine.compile(
     .toCamelCase()
 )
 
+/** Déplacement d'un équipement dans la vue élévation (glisser-déposer) : ne touche qu'à la position, jamais aux autres champs. */
+export const deviceMoveValidator = vine.compile(
+  vine
+    .object({
+      position: vine.number().min(0.5).max(1100).decimal([0, 1]),
+      face: vine.enum(['front', 'rear'] as const),
+    })
+    .toCamelCase()
+)
+
 export const deviceValidator = vine.compile(
   vine
     .object({
@@ -50,6 +61,7 @@ export const deviceValidator = vine.compile(
       rack_id: optId(),
       position: vine.number().min(0.5).max(1100).decimal([0, 1]).nullable().optional(),
       face: vine.enum(['front', 'rear'] as const).nullable().optional(),
+      u_height_override: vine.number().min(0).max(100).decimal([0, 1]).nullable().optional(),
       status: vine.enum(['active', 'planned', 'staged', 'failed', 'inventory', 'decommissioning', 'offline'] as const),
       serial: optText(50),
       asset_tag: optText(50),

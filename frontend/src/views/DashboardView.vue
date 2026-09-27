@@ -15,7 +15,7 @@ const tiles = [
   { key: 'site_groups', label: 'Groupes de sites', to: '/admin/sites', admin: true, icon: FolderTree },
   { key: 'subnets', label: 'Sous-réseaux', to: '/subnets', icon: Network },
   { key: 'ip_addresses', label: 'Adresses IP', to: '/subnets', icon: Hash },
-  { key: 'racks', label: 'Racks', to: '/racks', icon: Server },
+  { key: 'racks', label: 'Baies', to: '/racks', icon: Server },
   { key: 'devices', label: 'Équipements', to: '/admin/racks/devices', admin: true, icon: Cpu },
 ]
 </script>

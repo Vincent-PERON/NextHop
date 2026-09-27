@@ -11,8 +11,8 @@ export const appNav: NavSection[] = [
     { to: '/', label: 'Tableau de bord', icon: LayoutDashboard },
     { to: '/subnets', label: 'Sous-réseaux', icon: Network, perms: [['view', 'subnet']] },
   ] },
-  { title: 'Racks', items: [
-    { to: '/racks', label: 'Racks', icon: Server, perms: [['view', 'rack']] },
+  { title: 'Baies', items: [
+    { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },
   ] },
 ]
 
@@ -29,7 +29,7 @@ export const adminNav: NavSection[] = [
       { to: '/admin/vlans', label: 'VLAN', icon: Waypoints, superuser: true },
       { to: '/admin/custom-fields', label: 'Champs personnalisés', icon: ListPlus, superuser: true },
     ] },
-    { label: 'Racks', icon: Server, superuser: true, children: [
+    { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
       { to: '/admin/racks/device-types', label: "Types d'équipement", icon: Boxes, superuser: true },
       { to: '/admin/racks/manufacturers', label: 'Fabricants', icon: Factory, superuser: true },

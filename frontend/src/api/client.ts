@@ -25,18 +25,7 @@ async function ensureXsrf() {
 
 export type Query = Record<string, string | number | boolean | null | undefined>
 
-export async function request<T = any>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
-  const url = new URL('/api' + path, window.location.origin)
-  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
-
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  if (method !== 'GET') {
-    await ensureXsrf()
-    headers['X-XSRF-TOKEN'] = xsrfToken()
-  }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-
-  const res = await fetch(url, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) })
+async function toResult<T>(res: Response, path: string): Promise<T> {
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => ({}))
 
@@ -53,6 +42,31 @@ export async function request<T = any>(method: string, path: string, body?: unkn
     throw new ApiError(message ?? 'Une erreur est survenue.', res.status, fieldErrors)
   }
   return data as T
+}
+
+export async function request<T = any>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
+  const url = new URL('/api' + path, window.location.origin)
+  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
+
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (method !== 'GET') {
+    await ensureXsrf()
+    headers['X-XSRF-TOKEN'] = xsrfToken()
+  }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  const res = await fetch(url, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) })
+  return toResult<T>(res, path)
+}
+
+/** Envoi d'un fichier (multipart) : le navigateur pose lui-même le Content-Type (avec sa frontière), il ne faut pas le fixer à la main. */
+export async function uploadFile<T = any>(method: 'POST' | 'PUT', path: string, file: File, fieldName = 'file'): Promise<T> {
+  await ensureXsrf()
+  const url = new URL('/api' + path, window.location.origin)
+  const form = new FormData()
+  form.append(fieldName, file)
+  const res = await fetch(url, { method, headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken() }, credentials: 'same-origin', body: form })
+  return toResult<T>(res, path)
 }
 
 export const api = {

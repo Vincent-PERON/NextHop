@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
-import { ChevronRight, FolderTree, MapPin, Pencil, Plus, Search, Trash2 } from 'lucide-vue-next'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { ChevronRight, FolderTree, MapPin, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next'
 import { api, ApiError, listAll } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import UsageBar from '@/components/UsageBar.vue'
@@ -17,6 +17,7 @@ const fields: Field[] = [
   { key: 'status', label: 'Statut', type: 'select', required: true, options: status },
   { key: 'role_id', label: 'Rôle', type: 'select', optionsFrom: { resource: 'rack-roles', label: (r) => r.name } },
   { key: 'facility_id', label: 'ID installation', maxlength: 50 },
+  { key: 'location', label: 'Localisation', maxlength: 100 },
   { key: 'form_factor', label: 'Type', type: 'select', options: [
     { value: '2-post-frame', label: 'Châssis 2 montants' }, { value: '4-post-frame', label: 'Châssis 4 montants' }, { value: '4-post-cabinet', label: 'Baie 4 montants' },
     { value: 'wall-frame', label: 'Châssis mural' }, { value: 'wall-cabinet', label: 'Baie murale' } ] },
@@ -37,6 +38,8 @@ const fields: Field[] = [
 ]
 
 const auth = useAuth()
+const route = useRoute()
+const router = useRouter()
 const groups = ref<any[]>([])
 const sites = ref<any[]>([])
 const racks = ref<any[]>([])
@@ -65,10 +68,20 @@ onMounted(async () => {
   }
 })
 
-const filtering = computed(() => !!(q.value.trim() || statusFilter.value || roleFilter.value))
+// Filtre par site (arrivée depuis le lien « site » du fil d'Ariane d'une baie) : ?site_id=
+const siteFilter = computed(() => (route.query.site_id ? Number(route.query.site_id) : undefined))
+const siteFilterName = computed(() => sites.value.find((s) => s.id === siteFilter.value)?.name)
+const clearSiteFilter = () => router.push({ name: 'racks', query: { ...route.query, site_id: undefined } })
+
+const filtering = computed(() => !!(q.value.trim() || statusFilter.value || roleFilter.value || siteFilter.value))
 const matches = (r: any) => {
   const term = q.value.trim().toLowerCase()
-  return (!term || String(r.name).toLowerCase().includes(term)) && (!statusFilter.value || r.status === statusFilter.value) && (!roleFilter.value || r.role_id === roleFilter.value)
+  return (
+    (!term || String(r.name).toLowerCase().includes(term)) &&
+    (!statusFilter.value || r.status === statusFilter.value) &&
+    (!roleFilter.value || r.role_id === roleFilter.value) &&
+    (!siteFilter.value || r.site_id === siteFilter.value)
+  )
 }
 
 // Arbre : groupe de sites › site › racks (comme la page Sites & groupes de l'administration)
@@ -113,7 +126,7 @@ function saved() {
   load()
 }
 async function remove(row: any) {
-  if (!(await confirmDialog('Supprimer un rack', `Supprimer « ${row.name} » ? Cette action est irréversible.`))) return
+  if (!(await confirmDialog('Supprimer une baie', `Supprimer « ${row.name} » ? Cette action est irréversible.`))) return
   try {
     await api.del(`/racks/${row.id}`)
     toast('Supprimé.')
@@ -125,15 +138,15 @@ async function remove(row: any) {
 </script>
 
 <template>
-  <PageHeader title="Racks" subtitle="Baies et châssis regroupés par site, avec vue élévation (inspiré de NetBox)">
-    <button v-if="auth.can('add', 'rack')" class="btn-primary" @click="editing = { row: null }"><Plus :size="14" /> Ajouter un rack</button>
+  <PageHeader title="Baies" subtitle="Baies et châssis regroupés par site, avec vue élévation (inspiré de NetBox)">
+    <button v-if="auth.can('add', 'rack')" class="btn-primary" @click="editing = { row: null }"><Plus :size="14" /> Ajouter une baie</button>
   </PageHeader>
 
   <div class="card">
     <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
       <div class="relative">
         <Search :size="14" class="pointer-events-none absolute left-2.5 top-2.5 text-slate-400" />
-        <input v-model="q" class="input w-56 pl-8" placeholder="Rechercher un rack…" aria-label="Rechercher un rack" />
+        <input v-model="q" class="input w-56 pl-8" placeholder="Rechercher une baie…" aria-label="Rechercher une baie" />
       </div>
       <select v-model="statusFilter" class="input w-auto" aria-label="Statut">
         <option :value="undefined">Statut : tous</option>
@@ -143,6 +156,10 @@ async function remove(row: any) {
         <option :value="undefined">Rôle : tous</option>
         <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
       </select>
+      <span v-if="siteFilter" class="badge bg-brand-50 text-brand-700">
+        Site : {{ siteFilterName ?? `#${siteFilter}` }}
+        <button type="button" class="ml-1 hover:text-brand-900" aria-label="Retirer le filtre de site" title="Retirer le filtre de site" @click="clearSiteFilter"><X :size="12" /></button>
+      </span>
     </div>
     <p v-if="error" class="p-4 text-sm text-red-600">{{ error }}</p>
     <div class="overflow-x-auto">
@@ -159,11 +176,11 @@ async function remove(row: any) {
                   <FolderTree v-if="n.type === 'group'" :size="14" class="text-amber-500" />
                   <MapPin v-else :size="14" class="text-brand-500" />
                   <span class="font-semibold">{{ n.row.name }}</span>
-                  <span v-if="n.type === 'site'" class="badge bg-slate-100 text-slate-700">{{ n.count }} {{ n.count === 1 ? 'rack' : 'racks' }}</span>
+                  <span v-if="n.type === 'site'" class="badge bg-slate-100 text-slate-700">{{ n.count }} {{ n.count === 1 ? 'baie' : 'baies' }}</span>
                 </button>
               </td>
               <td class="td whitespace-nowrap text-right">
-                <button v-if="n.type === 'site' && auth.can('add', 'rack')" class="btn-default btn-sm" title="Ajouter un rack dans ce site" @click="editing = { row: null, defaults: { site_id: n.row.id } }"><Plus :size="12" /> Rack</button>
+                <button v-if="n.type === 'site' && auth.can('add', 'rack')" class="btn-default btn-sm" title="Ajouter une baie dans ce site" @click="editing = { row: null, defaults: { site_id: n.row.id } }"><Plus :size="12" /> Baie</button>
               </td>
             </template>
             <template v-else>
@@ -179,12 +196,12 @@ async function remove(row: any) {
             </template>
           </tr>
           <tr v-if="!nodes.length">
-            <td colspan="6" class="td py-8 text-center text-slate-400">{{ filtering ? 'Aucun rack ne correspond.' : 'Aucun site ni rack.' }}</td>
+            <td colspan="6" class="td py-8 text-center text-slate-400">{{ filtering ? 'Aucune baie ne correspond.' : 'Aucun site ni baie.' }}</td>
           </tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <FormModal v-if="editing" :title="`${editing.row ? 'Modifier' : 'Ajouter'} un rack`" :fields="fields" :initial="initial()" :submit="submit" @close="editing = null" @saved="saved" />
+  <FormModal v-if="editing" :title="`${editing.row ? 'Modifier' : 'Ajouter'} une baie`" :fields="fields" :initial="initial()" :submit="submit" @close="editing = null" @saved="saved" />
 </template>

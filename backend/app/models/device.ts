@@ -15,6 +15,7 @@ export default class Device extends BaseModel {
   @column() declare rackId: number | null
   @column({ consume: (v) => (v === null ? null : Number(v)) }) declare position: number | null
   @column() declare face: 'front' | 'rear' | null
+  @column({ consume: (v) => (v === null ? null : Number(v)) }) declare uHeightOverride: number | null
   @column() declare status: string
   @column() declare serial: string | null
   @column() declare assetTag: string | null

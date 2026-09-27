@@ -3,6 +3,7 @@ import db from '@adonisjs/lucid/services/db'
 import ResourceController from '#controllers/resource_controller'
 import Rack from '#models/rack'
 import Device from '#models/device'
+import DeviceImage from '#models/device_image'
 import RackReservation from '#models/rack_reservation'
 import { rackValidator, reservationValidator } from '#validators/rack'
 import { assertRackFits } from '#services/rack_service'
@@ -16,7 +17,7 @@ export default class RacksController extends ResourceController {
   protected entity = 'rack'
   protected validator = rackValidator
   protected hasSlug = false
-  protected searchColumns = ['name', 'facility_id', 'serial', 'asset_tag']
+  protected searchColumns = ['name', 'facility_id', 'location', 'serial', 'asset_tag']
   protected filters = { site_id: 'site_id', status: 'status', role_id: 'role_id' }
   protected preloads = ['site', 'role']
 
@@ -38,7 +39,7 @@ export default class RacksController extends ResourceController {
         .whereNotNull('d.position')
         .groupBy('d.rack_id')
         .select('d.rack_id')
-        .sum('t.u_height as used')
+        .select(db.raw('sum(coalesce(d.u_height_override, t.u_height)) as used'))
         .count('d.id as devices')
       const map = new Map(rows.map((r: any) => [r.rack_id, r]))
       for (const r of result.data) {
@@ -52,7 +53,7 @@ export default class RacksController extends ResourceController {
 
   async beforeDelete(row: Rack) {
     const d = await Device.query().where('rack_id', row.id).first()
-    if (d) this.conflict('Ce rack contient encore des équipements.')
+    if (d) this.conflict('Cette baie contient encore des équipements.')
   }
 
   async elevation(ctx: HttpContext) {
@@ -66,6 +67,9 @@ export default class RacksController extends ResourceController {
       .preload('role')
     // les réservations ne sont renvoyées qu'avec le droit de les consulter
     const reservations = access.can('view', 'rack_reservation') ? await RackReservation.query().where('rack_id', rack.id).preload('user') : []
+    const deviceIds = devices.map((d) => d.id)
+    const images = deviceIds.length ? await DeviceImage.query().whereIn('device_id', deviceIds).select('device_id', 'face', 'updated_at') : []
+    const imageVersion = (deviceId: number, face: string) => images.find((i) => i.deviceId === deviceId && i.face === face)?.updatedAt?.toMillis() ?? null
     return {
       rack: rack.serialize(),
       units: rack.units,
@@ -75,12 +79,14 @@ export default class RacksController extends ResourceController {
         position: d.position,
         face: d.face,
         status: d.status,
-        u_height: d.deviceType.uHeight,
+        u_height: d.uHeightOverride ?? d.deviceType.uHeight,
         is_full_depth: d.deviceType.isFullDepth,
         model: d.deviceType.model,
         manufacturer: d.deviceType.manufacturer?.name ?? null,
         role_name: d.role.name,
         role_color: d.role.color,
+        front_image: imageVersion(d.id, 'front'),
+        rear_image: imageVersion(d.id, 'rear'),
       })),
       reservations: reservations.map((r) => ({
         id: r.id,
@@ -109,7 +115,7 @@ export default class RacksController extends ResourceController {
     const devices = await Device.query().where('rack_id', rack.id).whereNotNull('position').preload('deviceType')
     for (const d of devices) {
       const dStart = d.position!
-      const dEnd = dStart + d.deviceType.uHeight
+      const dEnd = dStart + (d.uHeightOverride ?? d.deviceType.uHeight)
       if (units.some((u) => u < dEnd && dStart < u + 1)) return unprocessable(`Unité déjà occupée par « ${d.name ?? `équipement #${d.id}`} ».`)
     }
     const r = await RackReservation.create({ rackId: rack.id, units, description: payload.description, userId: ctx.auth.user!.id })

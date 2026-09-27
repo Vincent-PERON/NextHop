@@ -12,7 +12,7 @@ const columns = [{ key: 'color', label: 'Couleur' }, { key: 'name', label: 'Nom'
 </script>
 
 <template>
-  <PageHeader title="Rôles" subtitle="Rôles des racks et des équipements (utilisés pour la couleur dans la vue élévation)" />
+  <PageHeader title="Rôles" subtitle="Rôles des baies et des équipements (utilisés pour la couleur dans la vue élévation)" />
   <div class="grid gap-5 xl:grid-cols-2">
     <div>
       <h2 class="mb-2 font-semibold">Rôles d'équipement</h2>
@@ -21,8 +21,8 @@ const columns = [{ key: 'color', label: 'Couleur' }, { key: 'name', label: 'Nom'
       </CrudTable>
     </div>
     <div>
-      <h2 class="mb-2 font-semibold">Rôles de rack</h2>
-      <CrudTable resource="rack-roles" perm="rack_role" noun="un rôle de rack" :columns="columns" :fields="fields" :defaults="{ color: '4caf50' }">
+      <h2 class="mb-2 font-semibold">Rôles de baie</h2>
+      <CrudTable resource="rack-roles" perm="rack_role" noun="un rôle de baie" :columns="columns" :fields="fields" :defaults="{ color: '4caf50' }">
         <template #cell-color="{ row }"><span class="inline-block h-4 w-8 rounded border border-slate-300" :style="{ background: '#' + row.color }" /></template>
       </CrudTable>
     </div>

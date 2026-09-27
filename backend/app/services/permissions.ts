@@ -53,14 +53,14 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
   { key: 'vlan', label: 'VLAN', group: 'IPAM', baseline: true, constraintFields: ['id', 'vid'] },
   { key: 'custom_field', label: 'Champ personnalisé', group: 'IPAM', constraintFields: ['id'] },
 
-  { key: 'rack', label: 'Rack', group: 'Racks', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id', 'status', 'role_id'] },
-  { key: 'rack_reservation', label: "Réservation d'unités", group: 'Racks', baseline: true, grantable: ['add', 'delete'], constraintFields: ['id', 'rack_id'] },
-  { key: 'rack_role', label: 'Rôle de rack', group: 'Racks', baseline: true, constraintFields: ['id'] },
-  // équipements : ajout / modification depuis la vue élévation d'un rack ; suppression réservée à l'administration
-  { key: 'device', label: 'Équipement', group: 'Racks', grantable: ['view', 'add', 'change'], constraintFields: ['id', 'site_id', 'rack_id', 'role_id', 'status', 'device_type_id'] },
-  { key: 'device_type', label: "Type d'équipement", group: 'Racks', baseline: true, constraintFields: ['id', 'manufacturer_id'] },
-  { key: 'manufacturer', label: 'Fabricant', group: 'Racks', baseline: true, constraintFields: ['id'] },
-  { key: 'device_role', label: "Rôle d'équipement", group: 'Racks', baseline: true, constraintFields: ['id'] },
+  { key: 'rack', label: 'Baie', group: 'Baies', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id', 'status', 'role_id'] },
+  { key: 'rack_reservation', label: "Réservation d'unités", group: 'Baies', baseline: true, grantable: ['add', 'delete'], constraintFields: ['id', 'rack_id'] },
+  { key: 'rack_role', label: 'Rôle de baie', group: 'Baies', baseline: true, constraintFields: ['id'] },
+  // équipements : ajout / modification depuis la vue élévation d'une baie ; suppression réservée à l'administration
+  { key: 'device', label: 'Équipement', group: 'Baies', grantable: ['view', 'add', 'change'], constraintFields: ['id', 'site_id', 'rack_id', 'role_id', 'status', 'device_type_id'] },
+  { key: 'device_type', label: "Type d'équipement", group: 'Baies', baseline: true, constraintFields: ['id', 'manufacturer_id'] },
+  { key: 'manufacturer', label: 'Fabricant', group: 'Baies', baseline: true, constraintFields: ['id'] },
+  { key: 'device_role', label: "Rôle d'équipement", group: 'Baies', baseline: true, constraintFields: ['id'] },
 ]
 
 export const TYPE_BY_KEY = new Map(OBJECT_TYPES.map((t) => [t.key, t]))

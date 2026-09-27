@@ -27,6 +27,8 @@ const props = defineProps<{
   initial: Record<string, any>
   submit: (payload: Record<string, any>) => Promise<unknown>
   submitLabel?: string
+  /** Affiche le formulaire à même la page (pas de fenêtre modale ni de bouton Annuler) : pour une page dédiée. */
+  inline?: boolean
 }>()
 const emit = defineEmits<{ close: []; saved: [result: unknown] }>()
 
@@ -90,13 +92,18 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-12" role="dialog" aria-modal="true" @keydown.esc="emit('close')">
-    <form class="card w-full max-w-2xl" @submit.prevent="onSubmit">
-      <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+  <div
+    :class="inline ? '' : 'fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-12'"
+    :role="inline ? undefined : 'dialog'"
+    :aria-modal="inline ? undefined : true"
+    @keydown.esc="!inline && emit('close')"
+  >
+    <form :class="inline ? '' : 'card w-full max-w-2xl'" @submit.prevent="onSubmit">
+      <div v-if="!inline" class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
         <h2 class="text-base font-semibold">{{ title }}</h2>
         <button type="button" class="text-slate-400 hover:text-slate-700" aria-label="Fermer" @click="emit('close')"><X :size="18" /></button>
       </div>
-      <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" :class="inline ? '' : 'p-5'">
         <p v-if="globalError" class="col-span-full rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ globalError }}</p>
         <template v-for="f in fields" :key="f.key">
           <div v-if="visible(f)" :class="f.wide || f.type === 'textarea' ? 'sm:col-span-2' : ''">
@@ -112,7 +119,13 @@ async function onSubmit() {
               <input :id="'f-' + f.key" v-model="form[f.key]" type="checkbox" class="h-4 w-4 rounded border-slate-300" :disabled="f.readonly" /> {{ f.label }}
             </label>
             <div v-else-if="f.type === 'color'" class="flex items-center gap-2">
-              <input :id="'f-' + f.key" v-model="form[f.key]" type="color" class="h-9 w-12 cursor-pointer rounded border border-slate-300" :value="'#' + form[f.key]" @input="form[f.key] = ($event.target as HTMLInputElement).value.slice(1)" />
+              <input
+                :id="'f-' + f.key"
+                type="color"
+                class="h-9 w-12 cursor-pointer rounded border border-slate-300"
+                :value="'#' + (form[f.key] || '9e9e9e')"
+                @input="form[f.key] = ($event.target as HTMLInputElement).value.slice(1)"
+              />
               <code class="text-xs text-slate-500">#{{ form[f.key] }}</code>
             </div>
             <input
@@ -135,8 +148,8 @@ async function onSubmit() {
           </div>
         </template>
       </div>
-      <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
-        <button type="button" class="btn-default" @click="emit('close')">Annuler</button>
+      <div class="flex justify-end gap-2" :class="inline ? 'pt-2' : 'border-t border-slate-200 px-5 py-3'">
+        <button v-if="!inline" type="button" class="btn-default" @click="emit('close')">Annuler</button>
         <button type="submit" class="btn-primary" :disabled="busy">{{ busy ? 'Enregistrement…' : (submitLabel ?? 'Enregistrer') }}</button>
       </div>
     </form>

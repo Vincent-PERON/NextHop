@@ -62,7 +62,7 @@ async function remove(n: Node) {
 </script>
 
 <template>
-  <PageHeader title="Sites & groupes de sites" subtitle="Organisation hiérarchique : groupe de sites › site › sous-réseaux et racks">
+  <PageHeader title="Sites & groupes de sites" subtitle="Organisation hiérarchique : groupe de sites › site › sous-réseaux et baies">
     <button v-if="auth.can('add', 'site_group')" class="btn-default" @click="modal = { kind: 'group', row: null }"><FolderTree :size="14" /> Nouveau groupe</button>
     <button v-if="auth.can('add', 'site')" class="btn-primary" @click="modal = { kind: 'site', row: null }"><Plus :size="14" /> Nouveau site</button>
   </PageHeader>
