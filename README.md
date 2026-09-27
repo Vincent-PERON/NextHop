@@ -25,23 +25,46 @@
 
 Non repris volontairement : module Rack de phpIPAM, VLAN/VRF, NAT, circuits, clients (hors périmètre de la v1).
 
-## Déploiement en production (Docker Compose)
+## Docker Compose (essai local et production)
 
-Le dossier `deploy/` contient une pile prête pour un VPS : **Caddy** (HTTPS automatique) + API + **MariaDB**, avec conteneurs durcis, base isolée, sauvegarde (`backup.sh`). Guide complet, pas à pas : **[deploiment.md](deploiment.md)**.
+Une seule pile Docker (`docker-compose.yml`, à la racine) sert les deux usages : **Caddy** (HTTPS automatique) + API + **MariaDB**, avec conteneurs durcis, base isolée, sauvegarde (`backup.sh`). `docker-compose.override.yml` est chargé automatiquement en plus par `docker compose` (publie le port MariaDB sur `127.0.0.1`, pour un essai local ou le développement natif ci-dessous) ; il n'est pas chargé avec `docker compose -f docker-compose.yml ...`, à utiliser en production. Guide complet de déploiement, pas à pas : **[deploiment.md](deploiment.md)**.
+
+### Essayer l'application (Docker, en local)
+
+Fait tourner toute la pile (interface, API, base) en local, sans nom de domaine ni certificat public — utile pour découvrir l'application ou vérifier un changement avant de le déployer.
 
 ```bash
-cd deploy && cp .env.example .env   # renseigner .env (domaine, secrets, mot de passe initial)
+cp .env.example .env
+# éditer .env : laisser DOMAIN=localhost, renseigner APP_KEY (openssl rand -hex 32), les mots de passe MariaDB
+# (openssl rand -hex 24) et ADMIN_INITIAL_PASSWORD (12 caractères minimum)
 docker compose up -d --build
+docker compose ps                # attendre que backend et db soient « healthy »
 ```
 
-## Démarrage (développement)
+Ouvrez **https://localhost** : Caddy présente un certificat local auto-signé, que le navigateur signale comme non
+fiable (normal en local — l'accepter manuellement). Connexion avec `ADMIN_INITIAL_EMAIL` (ou `admin@domain.com`
+par défaut) et `ADMIN_INITIAL_PASSWORD` ; voir « Première connexion » ci-dessous.
+
+```bash
+docker compose down          # arrêter (les données sont conservées dans les volumes)
+docker compose down -v       # arrêter et TOUT supprimer (base de données incluse)
+```
+
+### Déploiement en production
+
+```bash
+cp .env.example .env   # renseigner .env (domaine public réel, secrets, mot de passe initial)
+docker compose -f docker-compose.yml up -d --build
+```
+
+## Démarrage (développement natif)
 
 Prérequis : Node.js ≥ 22, Docker.
 
 ```bash
-# 1. Secrets de la base (jamais commités)
-cp .env.example .env          # puis remplacer chaque "change-me" (openssl rand -hex 24)
-docker compose up -d
+# 1. Base de données seule (backend/frontend tournent nativement, ci-dessous)
+cp .env.example .env          # remplacer les mots de passe MariaDB (openssl rand -hex 24) ; DOMAIN/APP_KEY/etc. inutiles ici
+docker compose up -d db
 
 # 2. Backend
 cd backend
@@ -136,7 +159,7 @@ cd frontend && npm run typecheck
 
 - Servir l'ensemble (UI + `/api`) **en HTTPS sur une même origine** via un reverse proxy (Caddy/Nginx) ; `NODE_ENV=production` active les cookies `secure`.
 - Générer un `APP_KEY` unique et fort, et le sauvegarder (il chiffre sessions et communautés SNMP).
-- Mots de passe MariaDB forts, sauvegardes chiffrées du volume `ipam-db`.
+- Mots de passe MariaDB forts, sauvegardes chiffrées du volume `NextHop-db`.
 - CSP recommandée pour le frontend (à poser au niveau du reverse proxy) :
 
   ```

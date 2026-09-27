@@ -41,11 +41,11 @@ Ce document explique, pas à pas, comment installer **NextHop** (gestion d'adres
 |---|---|---|---|
 | `web` | HTTPS, interface Vue, proxy `/api` | **80 et 443** uniquement | volume `caddy-data` (certificats) |
 | `backend` | API, scans (ping, nmap, SNMP), LDAP / SSO / SMTP | non (réseau Docker privé) | aucune |
-| `db` | MariaDB | non | volume `db-data` (**toutes vos données**) |
+| `db` | MariaDB | non | volume `NextHop-db` (**toutes vos données**) |
 
-Tout se trouve dans le dossier `deploy/` : `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`.
+Tout se trouve à la racine du dépôt : `docker-compose.yml`, `docker-compose.override.yml` (essai local uniquement, voir §4.3), `Caddyfile`, `.env.example`, `backup.sh`.
 
-> ℹ️ **Nom technique.** L'application s'appelle désormais NextHop ; par compatibilité, ses identifiants techniques historiques restent `ipam` (base de données et utilisateur MariaDB, noms des images et fichiers de sauvegarde `ipam-*.sql.gz`). Ils n'ont aucune incidence pour les utilisateurs et n'ont pas à être modifiés.
+> ℹ️ **Nom technique.** L'application s'appelle désormais NextHop : le projet Compose, les images (`NextHop-backend`, `NextHop-web`) et le volume de données (`NextHop-db`) portent ce nom. Par compatibilité, quelques identifiants plus profonds restent `ipam` (nom de la base de données et de l'utilisateur MariaDB, préfixe des fichiers de sauvegarde `ipam-*.sql.gz`) : cela n'a aucune incidence pour les utilisateurs et n'a pas à être modifié.
 
 ---
 
@@ -130,7 +130,7 @@ rsync -av --exclude node_modules --exclude build --exclude dist --exclude '.env'
 ### 4.2 Configurer l'environnement
 
 ```bash
-cd /opt/nexthop/deploy
+cd /opt/nexthop
 cp .env.example .env
 chmod 600 .env
 ```
@@ -159,9 +159,13 @@ echo "ADMIN_INITIAL_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
 
 ### 4.3 Démarrer
 
+`docker-compose.override.yml` (à la racine) publie le port MariaDB sur `127.0.0.1` : pratique pour un essai local, à
+**éviter en production**. `docker compose` le charge automatiquement s'il est présent ; sur un VPS de production,
+démarrez avec `-f docker-compose.yml` explicite pour l'ignorer, ou supprimez-le simplement.
+
 ```bash
-cd /opt/nexthop/deploy
-docker compose up -d --build
+cd /opt/nexthop
+docker compose -f docker-compose.yml up -d --build
 ```
 
 Le premier démarrage compile l'interface et l'API (quelques minutes), démarre MariaDB, puis l'API applique automatiquement les **migrations** et crée le **compte administrateur initial** (uniquement si la base est vide). Suivi :
@@ -215,7 +219,7 @@ Les services redémarrent automatiquement (`restart: unless-stopped`) après un 
 ### 6.1 Mettre à jour NextHop
 
 ```bash
-cd /opt/nexthop/deploy
+cd /opt/nexthop
 ./backup.sh                              # 1. sauvegarde AVANT toute mise à jour
 git -C /opt/nexthop pull                    # 2. nouveau code (ou rsync depuis votre poste)
 docker compose up -d --build             # 3. reconstruit et redémarre ; les migrations s'appliquent seules
@@ -230,7 +234,7 @@ La coupure est de quelques secondes (redémarrage de l'API). Les migrations sont
 Les images `mariadb`, `caddy` et `node` reçoivent des correctifs de sécurité. Une fois par mois environ :
 
 ```bash
-cd /opt/nexthop/deploy
+cd /opt/nexthop
 ./backup.sh
 docker compose pull db                   # nouvelle version de MariaDB (mêmes numéro majeur/mineur : 11.4)
 docker compose build --pull              # reconstruit backend et web sur des images de base à jour
@@ -251,14 +255,14 @@ docker compose up -d
 | Élément | Importance | Comment |
 |---|---|---|
 | **Base de données** (sites, sous-réseaux, IP, utilisateurs, audit…) | critique | `./backup.sh` |
-| **`deploy/.env`** (dont **`APP_KEY`**) | critique | copie chiffrée, hors du serveur (gestionnaire de mots de passe, coffre) |
+| **`.env`** (dont **`APP_KEY`**) | critique | copie chiffrée, hors du serveur (gestionnaire de mots de passe, coffre) |
 | Volume `caddy-data` (certificats) | facultatif | Caddy réémet les certificats ; utile seulement pour éviter les limites Let's Encrypt |
 
 ### 7.2 Sauvegarde
 
 ```bash
-cd /opt/nexthop/deploy
-./backup.sh                                     # → deploy/backups/ipam-AAAAMMJJTHHMMSSZ.sql.gz
+cd /opt/nexthop
+./backup.sh                                     # → backups/ipam-AAAAMMJJTHHMMSSZ.sql.gz
 BACKUP_DIR=/srv/sauvegardes BACKUP_KEEP=30 ./backup.sh
 ```
 
@@ -266,18 +270,18 @@ Le script produit un dump compressé, refuse un dump vide, et ne conserve que le
 
 ```bash
 crontab -e
-30 2 * * *  /opt/nexthop/deploy/backup.sh >> /var/log/nexthop-backup.log 2>&1
+30 2 * * *  /opt/nexthop/backup.sh >> /var/log/nexthop-backup.log 2>&1
 ```
 
 > ⚠️ Une sauvegarde qui reste **sur le même serveur** ne protège pas d'une perte du VPS. Copiez-les régulièrement ailleurs (autre serveur, stockage objet), de préférence **chiffrées** (`age`, `gpg`, `restic`, `borg`…), par exemple :
-> `rsync -av /opt/nexthop/deploy/backups/ sauvegarde@autre-serveur:/sauvegardes/nexthop/`
+> `rsync -av /opt/nexthop/backups/ sauvegarde@autre-serveur:/sauvegardes/nexthop/`
 
 ### 7.3 Restauration
 
 À faire sur un serveur où la pile est démarrée (`docker compose up -d`) avec le **même `APP_KEY`** que celui de la sauvegarde.
 
 ```bash
-cd /opt/nexthop/deploy
+cd /opt/nexthop
 docker compose stop web backend                       # plus d'écritures pendant la restauration
 docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" \
   -e "DROP DATABASE IF EXISTS ipam; CREATE DATABASE ipam CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON ipam.* TO ipam@\"%\";"'
@@ -331,7 +335,7 @@ Ne scannez que des réseaux qui vous appartiennent ou pour lesquels vous avez un
 
 ### 9.3 Restreindre l'accès à certaines adresses (recommandé si possible)
 
-Si l'application n'est utilisée que depuis votre entreprise / un VPN, limitez l'accès par IP dans `deploy/Caddyfile`, juste après la ligne `{$DOMAIN} {` :
+Si l'application n'est utilisée que depuis votre entreprise / un VPN, limitez l'accès par IP dans `Caddyfile`, juste après la ligne `{$DOMAIN} {` :
 
 ```caddyfile
 	@interdit not remote_ip 203.0.113.0/24 198.51.100.7
@@ -352,7 +356,7 @@ puis `docker compose restart web`. (Remplacez par vos plages ; `remote_ip` voit 
 
 | Symptôme | Cause probable | Que faire |
 |---|---|---|
-| `docker compose up` s'arrête sur « définir XXX dans .env » | variable obligatoire manquante | compléter `deploy/.env` |
+| `docker compose up` s'arrête sur « définir XXX dans .env » | variable obligatoire manquante | compléter `.env` |
 | Le navigateur affiche une erreur de certificat | DNS pas encore propagé, ports 80/443 fermés, ou certificat en cours d'émission | `dig +short nexthop.exemple.fr` doit renvoyer l'IP du VPS ; vérifier UFW et le pare-feu du fournisseur ; `docker compose logs web` |
 | Caddy : « too many certificates » / limite Let's Encrypt | trop de tentatives récentes | attendre (limite horaire / hebdomadaire) ; ne pas supprimer le volume `caddy-data` inutilement |
 | Erreur 502 / « Bad Gateway » | l'API n'est pas prête ou a planté | `docker compose ps` et `docker compose logs --tail 100 backend` |
@@ -369,7 +373,7 @@ puis `docker compose restart web`. (Remplacez par vos plages ; `remote_ip` voit 
 Depuis le serveur (accès `docker`), la commande suivante remet **le premier super-utilisateur** aux identifiants `ADMIN_INITIAL_EMAIL` / `ADMIN_INITIAL_PASSWORD` du `.env` (avec changement obligatoire à la prochaine connexion) :
 
 ```bash
-cd /opt/nexthop/deploy
+cd /opt/nexthop
 docker compose exec -e ADMIN_RESET=1 backend node ace db:seed --files database/seeders/admin_reset_seeder.js
 ```
 
@@ -388,7 +392,7 @@ curl -I https://nexthop.exemple.fr                                             #
 
 ## 11. Référence des variables
 
-Fichier `deploy/.env` :
+Fichier `.env` :
 
 | Variable | Obligatoire | Description |
 |---|:-:|---|
@@ -413,7 +417,7 @@ Variables gérées par `docker-compose.yml` (à ne pas modifier sans raison) : `
 ## 12. Désinstallation
 
 ```bash
-cd /opt/nexthop/deploy
+cd /opt/nexthop
 docker compose down          # arrête et supprime les conteneurs ; les DONNÉES sont conservées (volumes)
 docker compose down -v       # ⚠️ supprime AUSSI les volumes : base de données et certificats perdus définitivement
 ```

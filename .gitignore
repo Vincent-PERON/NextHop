@@ -4,6 +4,7 @@ node_modules/
 dist/
 build/
 .DS_Store
+/backups/
 
 # Fichier de verrouillage vide à la racine (aucun package.json ici)
 /package-lock.json
