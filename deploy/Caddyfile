@@ -1,4 +1,4 @@
-# Reverse proxy IPAM : HTTPS automatique (Let's Encrypt), interface statique, relais de /api vers l'API.
+# Reverse proxy NextHop : HTTPS automatique (Let's Encrypt), interface statique, relais de /api vers l'API.
 {
 	email {$ACME_EMAIL}
 	# pas de télémétrie ni d'API d'administration exposée

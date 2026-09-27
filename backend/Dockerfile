@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# API AdonisJS — image de production en 3 étapes (dépendances → compilation → exécution minimale, non-root)
+# NextHop — API AdonisJS : image de production en 3 étapes (dépendances → compilation → exécution minimale, non-root)
 ARG NODE_IMAGE=node:24-bookworm-slim
 
 # ---- 1. compilation TypeScript (dépendances de développement incluses, jamais copiées dans l'image finale)

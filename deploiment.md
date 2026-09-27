@@ -1,11 +1,11 @@
-# Déploiement d'IPAM sur un VPS (Docker Compose)
+# Déploiement de NextHop sur un VPS (Docker Compose)
 
-Ce document explique, pas à pas, comment installer IPAM sur un serveur Linux (VPS) avec Docker Compose, l'exploiter (mises à jour, sauvegardes, dépannage) et le sécuriser.
+Ce document explique, pas à pas, comment installer **NextHop** (gestion d'adresses IP, sous-réseaux, sites et racks) sur un serveur Linux (VPS) avec Docker Compose, l'exploiter (mises à jour, sauvegardes, dépannage) et le sécuriser.
 
 - [1. Vue d'ensemble](#1-vue-densemble)
 - [2. Prérequis](#2-prérequis)
 - [3. Préparer le serveur](#3-préparer-le-serveur)
-- [4. Installer IPAM](#4-installer-ipam)
+- [4. Installer NextHop](#4-installer-nexthop)
 - [5. Première connexion et configuration](#5-première-connexion-et-configuration)
 - [6. Exploitation courante](#6-exploitation-courante)
 - [7. Sauvegardes et restauration](#7-sauvegardes-et-restauration)
@@ -45,6 +45,8 @@ Ce document explique, pas à pas, comment installer IPAM sur un serveur Linux (V
 
 Tout se trouve dans le dossier `deploy/` : `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`.
 
+> ℹ️ **Nom technique.** L'application s'appelle désormais NextHop ; par compatibilité, ses identifiants techniques historiques restent `ipam` (base de données et utilisateur MariaDB, noms des images et fichiers de sauvegarde `ipam-*.sql.gz`). Ils n'ont aucune incidence pour les utilisateurs et n'ont pas à être modifiés.
+
 ---
 
 ## 2. Prérequis
@@ -55,7 +57,7 @@ Tout se trouve dans le dossier `deploy/` : `docker-compose.yml`, `Caddyfile`, `.
 - Une adresse IPv4 publique fixe.
 
 **Nom de domaine**
-- Un nom de domaine ou sous-domaine dédié (ex. `ipam.exemple.fr`) dont l'enregistrement DNS **A** (et **AAAA** si IPv6) pointe vers l'adresse du VPS **avant** le premier démarrage : Caddy en a besoin pour obtenir le certificat HTTPS.
+- Un nom de domaine ou sous-domaine dédié (ex. `nexthop.exemple.fr`) dont l'enregistrement DNS **A** (et **AAAA** si IPv6) pointe vers l'adresse du VPS **avant** le premier démarrage : Caddy en a besoin pour obtenir le certificat HTTPS.
 
 **Réseau**
 - Ports **80** et **443** (TCP, et 443 UDP pour HTTP/3) ouverts vers Internet. Le port 80 sert à la validation Let's Encrypt et à la redirection vers HTTPS.
@@ -107,28 +109,28 @@ docker --version && docker compose version
 
 ---
 
-## 4. Installer IPAM
+## 4. Installer NextHop
 
 ### 4.1 Récupérer le code
 
 Depuis un dépôt Git :
 
 ```bash
-sudo mkdir -p /opt/ipam && sudo chown "$USER": /opt/ipam
-git clone <url-de-votre-depot> /opt/ipam
+sudo mkdir -p /opt/nexthop && sudo chown "$USER": /opt/nexthop
+git clone <url-de-votre-depot> /opt/nexthop
 ```
 
 ou depuis votre poste, sans Git :
 
 ```bash
 rsync -av --exclude node_modules --exclude build --exclude dist --exclude '.env' \
-  ./ipam/ utilisateur@ipam.exemple.fr:/opt/ipam/
+  ./nexthop/ utilisateur@nexthop.exemple.fr:/opt/nexthop/
 ```
 
 ### 4.2 Configurer l'environnement
 
 ```bash
-cd /opt/ipam/deploy
+cd /opt/nexthop/deploy
 cp .env.example .env
 chmod 600 .env
 ```
@@ -146,7 +148,7 @@ echo "ADMIN_INITIAL_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
 
 | Variable | À renseigner |
 |---|---|
-| `DOMAIN` | votre nom de domaine, ex. `ipam.exemple.fr` |
+| `DOMAIN` | votre nom de domaine, ex. `nexthop.exemple.fr` |
 | `ACME_EMAIL` | une adresse e-mail valide (alertes d'expiration Let's Encrypt) |
 | `MARIADB_ROOT_PASSWORD`, `MARIADB_PASSWORD` | les valeurs générées ci-dessus |
 | `APP_KEY` | la valeur générée ci-dessus — **à sauvegarder impérativement** (voir §7) |
@@ -158,7 +160,7 @@ echo "ADMIN_INITIAL_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
 ### 4.3 Démarrer
 
 ```bash
-cd /opt/ipam/deploy
+cd /opt/nexthop/deploy
 docker compose up -d --build
 ```
 
@@ -170,7 +172,7 @@ docker compose logs -f backend    # Ctrl+C pour quitter
 docker compose logs -f web        # obtention du certificat HTTPS
 ```
 
-Ouvrez `https://ipam.exemple.fr` : la page de connexion s'affiche avec un certificat valide. Si le certificat n'est pas encore émis, patientez une minute ou consultez §10.
+Ouvrez `https://nexthop.exemple.fr` : la page de connexion s'affiche avec un certificat valide. Si le certificat n'est pas encore émis, patientez une minute ou consultez §10.
 
 ---
 
@@ -189,8 +191,8 @@ Configuration recommandée, dans **Administration** :
 | **Paramètres généraux › Connexion (LDAP / SSO)** | Connexion par annuaire, Microsoft Entra ID ou Google Workspace. |
 
 **LDAP / SSO derrière ce déploiement**
-- Dans les formulaires Microsoft et Google, l'**URL publique** est `https://ipam.exemple.fr` (https obligatoire).
-- L'**URI de redirection** à déclarer chez le fournisseur est affichée dans la page (`https://ipam.exemple.fr/api/auth/sso/microsoft/callback`, ou `…/google/callback`).
+- Dans les formulaires Microsoft et Google, l'**URL publique** est `https://nexthop.exemple.fr` (https obligatoire).
+- L'**URI de redirection** à déclarer chez le fournisseur est affichée dans la page (`https://nexthop.exemple.fr/api/auth/sso/microsoft/callback`, ou `…/google/callback`).
 - Depuis le VPS, l'API doit atteindre `login.microsoftonline.com` / `accounts.google.com` (sortie Internet, autorisée par défaut) et votre annuaire LDAP (port 636 ou 389 + STARTTLS). Un annuaire situé dans un réseau privé nécessite un accès réseau depuis le VPS (VPN site-à-site, WireGuard…).
 - Testez avec le bouton « Tester la connexion » avant d'activer, et gardez toujours un compte local super-utilisateur en secours.
 
@@ -198,7 +200,7 @@ Configuration recommandée, dans **Administration** :
 
 ## 6. Exploitation courante
 
-Toutes les commandes se lancent depuis `/opt/ipam/deploy`.
+Toutes les commandes se lancent depuis `/opt/nexthop/deploy`.
 
 ```bash
 docker compose ps                        # état des services
@@ -210,12 +212,12 @@ docker compose up -d                     # redémarrer
 
 Les services redémarrent automatiquement (`restart: unless-stopped`) après un redémarrage du serveur ou un incident. Les journaux sont limités en taille (5 fichiers de 10 Mo par service).
 
-### 6.1 Mettre à jour IPAM
+### 6.1 Mettre à jour NextHop
 
 ```bash
-cd /opt/ipam/deploy
+cd /opt/nexthop/deploy
 ./backup.sh                              # 1. sauvegarde AVANT toute mise à jour
-git -C /opt/ipam pull                    # 2. nouveau code (ou rsync depuis votre poste)
+git -C /opt/nexthop pull                    # 2. nouveau code (ou rsync depuis votre poste)
 docker compose up -d --build             # 3. reconstruit et redémarre ; les migrations s'appliquent seules
 docker compose logs --tail 30 backend    # 4. vérifier : « Migrated » / « Already up to date », puis « started HTTP server »
 docker image prune -f                    # 5. (facultatif) supprimer les anciennes images
@@ -228,7 +230,7 @@ La coupure est de quelques secondes (redémarrage de l'API). Les migrations sont
 Les images `mariadb`, `caddy` et `node` reçoivent des correctifs de sécurité. Une fois par mois environ :
 
 ```bash
-cd /opt/ipam/deploy
+cd /opt/nexthop/deploy
 ./backup.sh
 docker compose pull db                   # nouvelle version de MariaDB (mêmes numéro majeur/mineur : 11.4)
 docker compose build --pull              # reconstruit backend et web sur des images de base à jour
@@ -237,7 +239,7 @@ docker compose up -d
 
 ### 6.3 Surveillance
 
-- Le service `backend` a un contrôle de santé (`docker compose ps` affiche « healthy »). Surveillez `https://ipam.exemple.fr/api/health` (réponse `{"status":"ok"}`) avec un service externe (UptimeRobot, Uptime Kuma…).
+- Le service `backend` a un contrôle de santé (`docker compose ps` affiche « healthy »). Surveillez `https://nexthop.exemple.fr/api/health` (réponse `{"status":"ok"}`) avec un service externe (UptimeRobot, Uptime Kuma…).
 - Surveillez l'espace disque (`df -h`, `docker system df`) et l'expiration du certificat (renouvellement automatique par Caddy).
 
 ---
@@ -255,7 +257,7 @@ docker compose up -d
 ### 7.2 Sauvegarde
 
 ```bash
-cd /opt/ipam/deploy
+cd /opt/nexthop/deploy
 ./backup.sh                                     # → deploy/backups/ipam-AAAAMMJJTHHMMSSZ.sql.gz
 BACKUP_DIR=/srv/sauvegardes BACKUP_KEEP=30 ./backup.sh
 ```
@@ -264,18 +266,18 @@ Le script produit un dump compressé, refuse un dump vide, et ne conserve que le
 
 ```bash
 crontab -e
-30 2 * * *  /opt/ipam/deploy/backup.sh >> /var/log/ipam-backup.log 2>&1
+30 2 * * *  /opt/nexthop/deploy/backup.sh >> /var/log/nexthop-backup.log 2>&1
 ```
 
 > ⚠️ Une sauvegarde qui reste **sur le même serveur** ne protège pas d'une perte du VPS. Copiez-les régulièrement ailleurs (autre serveur, stockage objet), de préférence **chiffrées** (`age`, `gpg`, `restic`, `borg`…), par exemple :
-> `rsync -av /opt/ipam/deploy/backups/ sauvegarde@autre-serveur:/sauvegardes/ipam/`
+> `rsync -av /opt/nexthop/deploy/backups/ sauvegarde@autre-serveur:/sauvegardes/nexthop/`
 
 ### 7.3 Restauration
 
 À faire sur un serveur où la pile est démarrée (`docker compose up -d`) avec le **même `APP_KEY`** que celui de la sauvegarde.
 
 ```bash
-cd /opt/ipam/deploy
+cd /opt/nexthop/deploy
 docker compose stop web backend                       # plus d'écritures pendant la restauration
 docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" \
   -e "DROP DATABASE IF EXISTS ipam; CREATE DATABASE ipam CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON ipam.* TO ipam@\"%\";"'
@@ -340,7 +342,7 @@ puis `docker compose restart web`. (Remplacez par vos plages ; `remote_ip` voit 
 
 ### 9.4 Limites connues
 
-- Pas d'authentification multifacteur propre à IPAM (utilisez celle de votre fournisseur SSO).
+- Pas d'authentification multifacteur propre à NextHop (utilisez celle de votre fournisseur SSO).
 - Une session déjà ouverte reste valable jusqu'à son expiration (2 h) ; la désactivation d'un compte, elle, est immédiate.
 - Les dépendances de l'API (AdonisJS 6) signalent des alertes `npm audit` connues (voir `README.md`) ; leur correction passe par une migration vers AdonisJS 7.
 
@@ -351,7 +353,7 @@ puis `docker compose restart web`. (Remplacez par vos plages ; `remote_ip` voit 
 | Symptôme | Cause probable | Que faire |
 |---|---|---|
 | `docker compose up` s'arrête sur « définir XXX dans .env » | variable obligatoire manquante | compléter `deploy/.env` |
-| Le navigateur affiche une erreur de certificat | DNS pas encore propagé, ports 80/443 fermés, ou certificat en cours d'émission | `dig +short ipam.exemple.fr` doit renvoyer l'IP du VPS ; vérifier UFW et le pare-feu du fournisseur ; `docker compose logs web` |
+| Le navigateur affiche une erreur de certificat | DNS pas encore propagé, ports 80/443 fermés, ou certificat en cours d'émission | `dig +short nexthop.exemple.fr` doit renvoyer l'IP du VPS ; vérifier UFW et le pare-feu du fournisseur ; `docker compose logs web` |
 | Caddy : « too many certificates » / limite Let's Encrypt | trop de tentatives récentes | attendre (limite horaire / hebdomadaire) ; ne pas supprimer le volume `caddy-data` inutilement |
 | Erreur 502 / « Bad Gateway » | l'API n'est pas prête ou a planté | `docker compose ps` et `docker compose logs --tail 100 backend` |
 | `backend` redémarre en boucle : « ADMIN_INITIAL_PASSWORD est obligatoire » | base vide et variable absente ou trop courte | renseigner `ADMIN_INITIAL_PASSWORD` (≥ 12 caractères) dans `.env`, puis `docker compose up -d` |
@@ -367,7 +369,7 @@ puis `docker compose restart web`. (Remplacez par vos plages ; `remote_ip` voit 
 Depuis le serveur (accès `docker`), la commande suivante remet **le premier super-utilisateur** aux identifiants `ADMIN_INITIAL_EMAIL` / `ADMIN_INITIAL_PASSWORD` du `.env` (avec changement obligatoire à la prochaine connexion) :
 
 ```bash
-cd /opt/ipam/deploy
+cd /opt/nexthop/deploy
 docker compose exec -e ADMIN_RESET=1 backend node ace db:seed --files database/seeders/admin_reset_seeder.js
 ```
 
@@ -379,7 +381,7 @@ Choisissez d'abord un nouveau `ADMIN_INITIAL_PASSWORD` dans `.env` puis `docker 
 docker compose exec db sh -c 'mariadb -uipam -p"$MARIADB_PASSWORD" ipam'   # console SQL (lecture / diagnostic)
 docker compose exec backend sh                                              # shell dans l'API
 docker compose config                                                       # configuration finale interprétée
-curl -I https://ipam.exemple.fr                                             # en-têtes de sécurité
+curl -I https://nexthop.exemple.fr                                             # en-têtes de sécurité
 ```
 
 ---
@@ -411,7 +413,7 @@ Variables gérées par `docker-compose.yml` (à ne pas modifier sans raison) : `
 ## 12. Désinstallation
 
 ```bash
-cd /opt/ipam/deploy
+cd /opt/nexthop/deploy
 docker compose down          # arrête et supprime les conteneurs ; les DONNÉES sont conservées (volumes)
 docker compose down -v       # ⚠️ supprime AUSSI les volumes : base de données et certificats perdus définitivement
 ```

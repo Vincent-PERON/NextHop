@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sauvegarde de la base IPAM : dump compressé, daté, avec rotation. À lancer depuis n'importe où (cron possible).
+# Sauvegarde de la base NextHop : dump compressé, daté, avec rotation. À lancer depuis n'importe où (cron possible).
 #   ./backup.sh                      -> ./backups/ipam-AAAAMMJJTHHMMSSZ.sql.gz (14 derniers conservés)
 #   BACKUP_DIR=/srv/sauvegardes BACKUP_KEEP=30 ./backup.sh
 # Le mot de passe root MariaDB est lu DANS le conteneur : il n'apparaît ni dans la ligne de commande ni dans l'environnement de l'hôte.

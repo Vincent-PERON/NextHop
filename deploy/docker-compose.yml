@@ -1,4 +1,4 @@
-# IPAM — pile de production : Caddy (HTTPS) + API AdonisJS + MariaDB.
+# NextHop — pile de production : Caddy (HTTPS) + API AdonisJS + MariaDB.
 # Usage : cd deploy && cp .env.example .env && (renseigner .env) && docker compose up -d --build
 # Documentation complète : ../deploiment.md
 name: ipam
@@ -87,7 +87,7 @@ services:
       backend:
         condition: service_healthy
     environment:
-      DOMAIN: ${DOMAIN:?définir DOMAIN dans .env (ex. ipam.exemple.fr)}
+      DOMAIN: ${DOMAIN:?définir DOMAIN dans .env (ex. nexthop.exemple.fr)}
       ACME_EMAIL: ${ACME_EMAIL:?définir ACME_EMAIL dans .env}
     ports:
       - "${HTTP_PORT:-80}:80"
