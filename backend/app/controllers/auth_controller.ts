@@ -57,8 +57,16 @@ export default class AuthController {
     const user = ctx.auth.getUserOrFail()
     const { current_password, new_password, new_email } = await ctx.request.validateUsing(changeCredentialsValidator)
 
-    if (!(await hash.verify(user.password, current_password))) {
-      return ctx.response.badRequest({ message: 'Mot de passe actuel incorrect.' })
+    // Après une réinitialisation par un administrateur (ou une création de compte), l'utilisateur vient de
+    // prouver qu'il connaît ce mot de passe en se connectant à l'instant : le lui redemander ici n'apporte
+    // aucune sécurité supplémentaire et ne fait que provoquer des erreurs de saisie (confusion entre « mot de
+    // passe actuel » et « nouveau mot de passe »). On ne l'exige donc que pour un changement volontaire,
+    // depuis « Mon compte », où il protège contre une session dérobée.
+    if (!user.mustChangeCredentials) {
+      if (!current_password) return unprocessable('Le mot de passe actuel est requis.')
+      if (!(await hash.verify(user.password, current_password))) {
+        return ctx.response.badRequest({ message: 'Mot de passe actuel incorrect.' })
+      }
     }
     if (new_password === current_password || new_password === DEFAULT_ADMIN_PASSWORD) {
       return unprocessable('Le nouveau mot de passe doit être différent du mot de passe actuel et du mot de passe par défaut.')
