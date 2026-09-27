@@ -9,6 +9,7 @@ export interface NavSection { title: string; items: NavItem[] }
 export const appNav: NavSection[] = [
   { title: '', items: [
     { to: '/subnets', label: 'Adresses IP', icon: Network, perms: [['view', 'subnet']] },
+    { to: '/vlans', label: 'VLANS', icon: Waypoints, perms: [['view', 'vlan']] },
     { to: '/fiber-circuits', label: 'Liaison Fibres', icon: Zap, perms: [['view', 'fiber_circuit']] },
     { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },
     { to: '/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']] },
