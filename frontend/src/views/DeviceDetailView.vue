@@ -22,6 +22,7 @@ async function load() {
 onMounted(load)
 
 const canChange = computed(() => auth.can('change', 'device'))
+const canDelete = computed(() => auth.can('delete', 'device'))
 const deviceName = computed(() => device.value?.name ?? `Équipement #${props.id}`)
 
 function saved() {
@@ -115,7 +116,7 @@ function openLog() {
         </nav>
       </template>
       <span class="badge bg-slate-200 text-slate-700">{{ deviceStatusLabels[device.status] ?? device.status }}</span>
-      <button v-if="auth.isSuperuser" class="btn-danger" @click="removeDevice"><Trash2 :size="14" /> Supprimer</button>
+      <button v-if="canDelete" class="btn-danger" @click="removeDevice"><Trash2 :size="14" /> Supprimer</button>
     </PageHeader>
 
     <div class="mb-3 flex gap-1 border-b border-slate-200">
