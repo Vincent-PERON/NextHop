@@ -19,7 +19,7 @@ const KINDS: { key: Kind; label: string }[] = [
   { key: 'sites', label: 'Sites' },
   { key: 'racks', label: 'Baies' },
   { key: 'devices', label: 'Équipements' },
-  { key: 'circuits', label: 'Circuits PABX' },
+  { key: 'circuits', label: 'Équipements PABX' },
 ]
 
 const route = useRoute()

@@ -11,6 +11,7 @@ export default class PabxCircuit extends BaseModel {
   @column() declare pabxPort: string
   @column() declare endpointLabel: string | null
   @column() declare description: string | null
+  @column() declare equipmentType: 'analog_phone' | 'digital_phone' | 'ibs_beacon'
   @hasMany(() => PabxCircuitHop, { foreignKey: 'circuitId' }) declare hops: HasMany<typeof PabxCircuitHop>
   @column.dateTime({ autoCreate: true }) declare createdAt: DateTime
   @column.dateTime({ autoCreate: true, autoUpdate: true }) declare updatedAt: DateTime | null

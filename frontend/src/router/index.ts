@@ -19,6 +19,7 @@ const router = createRouter({
         { path: 'subnets', name: 'subnets', component: () => import('@/views/SubnetsView.vue'), meta: { section: 'IPAM', perms: [['view', 'subnet']] } },
         { path: 'subnets/:id', name: 'subnet', component: () => import('@/views/SubnetDetailView.vue'), props: true, meta: { perms: [['view', 'subnet']] } },
         { path: 'pabx-circuits', name: 'pabx-circuits', component: () => import('@/views/PabxCircuitsView.vue'), meta: { section: 'IPAM', perms: [['view', 'pabx_circuit']] } },
+        { path: 'fiber-circuits', name: 'fiber-circuits', component: () => import('@/views/FiberCircuitsView.vue'), meta: { section: 'IPAM', perms: [['view', 'fiber_circuit']] } },
         { path: 'tools/subnet-calculator', name: 'subnet-calculator', component: () => import('@/views/SubnetCalculatorView.vue'), meta: { section: 'Outils' } },
         { path: 'tools/mac-vendor', name: 'mac-vendor', component: () => import('@/views/MacVendorView.vue'), meta: { section: 'Outils' } },
         { path: 'racks', name: 'racks', component: () => import('@/views/RacksView.vue'), meta: { section: 'Baies', perms: [['view', 'rack']] } },

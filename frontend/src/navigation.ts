@@ -1,4 +1,4 @@
-import { Boxes, Cable, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, LayoutDashboard } from 'lucide-vue-next'
+import { Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, LayoutDashboard, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -12,14 +12,15 @@ export const appNav: NavSection[] = [
   ] },
   { title: 'IPAM', items: [
     { to: '/subnets', label: 'Sous-réseaux', icon: Network, perms: [['view', 'subnet']] },
-    { to: '/pabx-circuits', label: 'Circuit PABX', icon: Cable, perms: [['view', 'pabx_circuit']] },
+    { to: '/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']] },
+    { to: '/fiber-circuits', label: 'Liaison Fibres', icon: Zap, perms: [['view', 'fiber_circuit']] },
   ] },
   { title: 'Baies', items: [
     { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },
   ] },
   { title: 'Outils', items: [
     { to: '/tools/subnet-calculator', label: 'Calculateur de masque', icon: Calculator },
-    { to: '/tools/mac-vendor', label: 'Recherche vendeur MAC', icon: Fingerprint },
+    { to: '/tools/mac-vendor', label: 'Mac Vendor', icon: Fingerprint },
   ] },
 ]
 

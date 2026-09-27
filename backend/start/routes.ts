@@ -62,6 +62,7 @@ router
         // --- Ressources CRUD : le droit (view/add/change/delete + contraintes) est contrôlé dans ResourceController
         router.resource('vlans', '#controllers/vlans_controller').apiOnly()
         router.resource('pabx-circuits', '#controllers/pabx_circuits_controller').apiOnly()
+        router.resource('fiber-circuits', '#controllers/fiber_circuits_controller').apiOnly()
         router.get('custom-fields/definitions', '#controllers/custom_fields_controller.definitions').use(requires(['view', 'ip_address']))
         router.resource('custom-fields', '#controllers/custom_fields_controller').apiOnly() // super-utilisateurs (type non attribuable)
         router.resource('site-groups', '#controllers/site_groups_controller').apiOnly()
