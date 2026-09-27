@@ -6,7 +6,6 @@ import Site from '#models/site'
 import Subnet from '#models/subnet'
 import IpAddress from '#models/ip_address'
 import Vlan from '#models/vlan'
-import ObjectPermission from '#models/object_permission'
 import CustomField from '#models/custom_field'
 import { parseIp } from '#services/ip'
 
@@ -115,7 +114,7 @@ test.group('recherche globale', (group) => {
     assert.isFalse(body.truncated.subnets)
   })
 
-  test('droits : un utilisateur classique ne cherche pas dans les équipements ; une autorisation les ouvre', async ({ client, assert }) => {
+  test('droits : les équipements sont cherchés par défaut, comme le reste (lecture seule par défaut)', async ({ client, assert }) => {
     const basic = await mkUser()
     const { site } = await seed()
     const [rackId] = await db.table('racks').insert({ name: 'R1', site_id: site.id, status: 'active', width: 19, u_height: 42, starting_unit: 1, desc_units: 0, created_at: new Date() })
@@ -125,16 +124,9 @@ test.group('recherche globale', (group) => {
     const role = await db.table('device_roles').insert({ name: `r${uniq()}`, slug: `r${uniq()}`, color: '2196f3', created_at: new Date() })
     await db.table('devices').insert({ name: 'sw-cache-01', device_type_id: dt[0], role_id: role[0], site_id: site.id, status: 'active', created_at: new Date() })
 
-    const first = (await search(client, basic, { q: 'sw-cache' })).body()
-    assert.deepEqual(first.devices, [])
-    assert.notInclude(first.available, 'devices')
-    assert.include(first.available, 'subnets') // lecture par défaut
-
-    const perm = await ObjectPermission.create({ name: `p${uniq()}`, objectTypes: ['device'], actions: ['view'], constraints: null, enabled: true })
-    await basic.related('permissions').attach([perm.id])
-    const second = (await search(client, basic, { q: 'sw-cache' })).body()
-    assert.deepEqual(second.devices.map((d: any) => [d.name, d.device_type]), [['sw-cache-01', 'X1']])
-    assert.include(second.available, 'devices')
+    const res = (await search(client, basic, { q: 'sw-cache' })).body()
+    assert.deepEqual(res.devices.map((d: any) => [d.name, d.device_type]), [['sw-cache-01', 'X1']])
+    assert.include(res.available, 'devices')
   })
 
   test('recherche : authentification obligatoire', async ({ client }) => {

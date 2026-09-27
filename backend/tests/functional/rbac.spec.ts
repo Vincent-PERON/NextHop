@@ -54,6 +54,7 @@ test.group('rbac', (group) => {
     '/api/ip-addresses', '/api/ip-addresses/:id', '/api/vlans', '/api/vlans/:id', '/api/racks', '/api/racks/:id',
     '/api/rack-roles', '/api/rack-roles/:id', '/api/device-roles', '/api/device-roles/:id', '/api/device-types', '/api/device-types/:id',
     '/api/manufacturers', '/api/manufacturers/:id', '/api/custom-fields/definitions', '/api/racks/:id/elevation', '/api/racks/:id/reservations',
+    '/api/devices', '/api/devices/:id', '/api/devices/:id/changelog', '/api/devices/:id/image/:face',
     '/api/pabx-circuits', '/api/pabx-circuits/:id', '/api/fiber-circuits', '/api/fiber-circuits/:id',
     '/api/subnets/:id/free', '/api/subnets/:id/map', '/api/subnets/:id/changelog', '/api/subnets/:id/scans', '/api/scans/:id',
   ])
@@ -80,7 +81,7 @@ test.group('rbac', (group) => {
     assert.deepEqual(failures, [])
   })
 
-  test('lecture seule par défaut : voit sous-réseaux, sites, racks ; ne voit ni équipements ni administration', async ({ client, assert }) => {
+  test('lecture seule par défaut : voit sous-réseaux, sites, racks, équipements ; pas l’administration', async ({ client, assert }) => {
     const user = await mkUser()
     await Subnet.query().delete()
     const site = await mkSite('Visible')
@@ -88,18 +89,18 @@ test.group('rbac', (group) => {
     ;(await client.get('/api/sites').loginAs(user)).assertStatus(200)
     ;(await client.get(`/api/subnets/${sub.id}`).loginAs(user)).assertStatus(200)
     ;(await client.get('/api/racks').loginAs(user)).assertStatus(200)
-    ;(await client.get('/api/devices').loginAs(user)).assertStatus(403)
+    ;(await client.get('/api/devices').loginAs(user)).assertStatus(200)
     ;(await client.get('/api/audit-logs').loginAs(user)).assertStatus(403)
 
     const me = (await client.get('/api/auth/me').loginAs(user)).body()
     assert.isFalse(me.is_superuser)
     assert.deepEqual(me.permissions.subnet, ['view'])
     assert.deepEqual(me.permissions.rack, ['view'])
-    assert.notProperty(me.permissions, 'device')
+    assert.deepEqual(me.permissions.device, ['view'])
 
     const stats = (await client.get('/api/stats').loginAs(user)).body()
     assert.equal(stats.counts.subnets, 1)
-    assert.notProperty(stats.counts, 'devices')
+    assert.isNumber(stats.counts.devices) // désormais présent (lecture par défaut), quel que soit le nombre existant
     assert.lengthOf((await client.get('/api/search').qs({ q: 'Visible' }).loginAs(user)).body().sites, 1)
   })
 
@@ -186,7 +187,7 @@ test.group('rbac', (group) => {
     const user = await mkUser()
     const device = await mkDevice()
     ;(await client.delete(`/api/devices/${device.id}`).loginAs(user).withCsrfToken()).assertStatus(403)
-    await via(user, await mkPerm({ types: ['device'], actions: ['view', 'delete'] }))
+    await via(user, await mkPerm({ types: ['device'], actions: ['delete'] }))
     ;(await client.delete(`/api/devices/${device.id}`).loginAs(user).withCsrfToken()).assertStatus(204)
     assert.isNull(await Device.find(device.id))
   })
@@ -242,7 +243,7 @@ test.group('rbac', (group) => {
 
   test('administration : toutes les autorisations attribuables ne donnent jamais accès aux routes réservées aux super-utilisateurs', async ({ client }) => {
     const user = await mkUser()
-    const perm = await mkPerm({ types: ['subnet', 'ip_address', 'rack', 'rack_reservation', 'device'], actions: ['view', 'add', 'change', 'delete', 'scan', 'split'] })
+    const perm = await mkPerm({ types: ['subnet', 'ip_address', 'rack', 'rack_reservation', 'device'], actions: ['add', 'change', 'delete', 'scan', 'split'] })
     await user.related('permissions').attach([perm.id])
     for (const url of ['/api/users', '/api/groups', '/api/object-permissions', '/api/admin/smtp', '/api/admin/object-types', '/api/audit-logs', '/api/custom-fields']) {
       ;(await client.get(url).loginAs(user)).assertStatus(403)
