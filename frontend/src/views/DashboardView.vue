@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Cpu, FolderTree, MapPin, Network, Server, Hash } from 'lucide-vue-next'
-import { api } from '@/api/client'
+import { Cpu, FolderTree, MapPin, Network, Server, Hash, ChevronRight, ArrowRight } from 'lucide-vue-next'
+import { api, type Page } from '@/api/client'
+import { fmtDate } from '@/composables/useIp'
+import { auditActionLabels, auditDetailOf, auditHasDetail, auditSummaryOf } from '@/composables/useAuditLog'
 import PageHeader from '@/components/PageHeader.vue'
 import UsageBar from '@/components/UsageBar.vue'
 import { useAuth } from '@/stores/auth'
@@ -10,6 +12,15 @@ import { useAuth } from '@/stores/auth'
 const auth = useAuth()
 const stats = ref<any>(null)
 onMounted(async () => (stats.value = await api.get('/stats')))
+
+// Journal des modifications : réservé aux super-utilisateurs (l'API /audit-logs l'est déjà côté serveur).
+const auditRows = ref<any[]>([])
+const auditOpen = ref(new Set<number>())
+const toggleAudit = (id: number) => (auditOpen.value.has(id) ? auditOpen.value.delete(id) : auditOpen.value.add(id))
+onMounted(async () => {
+  if (!auth.isSuperuser) return
+  auditRows.value = (await api.get<Page<any>>('/audit-logs', { page: 1, per_page: 100 })).data
+})
 const tiles = [
   { key: 'sites', label: 'Sites', to: '/admin/sites', admin: true, icon: MapPin },
   { key: 'site_groups', label: 'Groupes de sites', to: '/admin/sites', admin: true, icon: FolderTree },
@@ -52,6 +63,50 @@ const tiles = [
           <UsageBar :percent="s.percent" :label="`${s.used} • ${s.percent.toFixed(1)} %`" />
         </li>
       </ul>
+    </div>
+
+    <div v-if="auth.isSuperuser" class="card">
+      <h2 class="flex items-center justify-between border-b border-slate-200 px-6 py-4 text-xl font-bold">
+        Journal des modifications
+        <RouterLink to="/admin/audit" class="text-sm font-medium text-brand-600 hover:underline">Tout voir</RouterLink>
+      </h2>
+      <p v-if="!auditRows.length" class="p-6 text-sm text-slate-500">Aucune entrée pour l'instant.</p>
+      <table v-else class="w-full">
+        <tbody class="divide-y divide-slate-100">
+          <template v-for="l in auditRows" :key="l.id">
+            <tr class="hover:bg-slate-50" :class="auditHasDetail(l) ? 'cursor-pointer' : ''" @click="auditHasDetail(l) && toggleAudit(l.id)">
+              <td class="td w-40 whitespace-nowrap text-slate-500">{{ fmtDate(l.created_at) }}</td>
+              <td class="td w-32">{{ l.user ?? '—' }}</td>
+              <td class="td w-28"><span class="badge bg-slate-100 text-slate-700">{{ auditActionLabels[l.action] ?? l.action }}</span></td>
+              <td class="td w-40">{{ l.entity_type }}<span v-if="l.entity_id"> #{{ l.entity_id }}</span></td>
+              <td class="td text-sm text-slate-600">
+                <span class="inline-flex items-center gap-1.5">
+                  <ChevronRight v-if="auditHasDetail(l)" :size="14" class="shrink-0 text-slate-400 transition-transform" :class="auditOpen.has(l.id) ? 'rotate-90' : ''" />
+                  <span class="truncate">{{ auditSummaryOf(l) }}</span>
+                </span>
+              </td>
+            </tr>
+            <tr v-if="auditOpen.has(l.id)" class="bg-slate-50/60">
+              <td colspan="5" class="td">
+                <div class="grid gap-x-4 gap-y-1.5 py-1" style="grid-template-columns: 180px 1fr">
+                  <template v-for="r in auditDetailOf(l).diff" :key="'d' + r.key">
+                    <div class="font-medium text-slate-700">{{ r.label }}</div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-red-600 line-through">{{ r.before }}</span>
+                      <ArrowRight :size="12" class="shrink-0 text-slate-400" />
+                      <span class="font-medium text-green-700">{{ r.after }}</span>
+                    </div>
+                  </template>
+                  <template v-for="r in [...auditDetailOf(l).values, ...auditDetailOf(l).extra]" :key="'v' + r.key">
+                    <div class="font-medium text-slate-700">{{ r.label }}</div>
+                    <div class="text-slate-600">{{ r.value }}</div>
+                  </template>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
     </div>
   </div>
 </template>
