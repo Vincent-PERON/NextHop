@@ -8,7 +8,6 @@ import ToastHost from '@/components/ToastHost.vue'
 
 const auth = useAuth()
 const router = useRouter()
-const current = ref('')
 const email = ref('')
 const next = ref('')
 const confirm = ref('')
@@ -24,7 +23,7 @@ async function submit() {
   if (next.value !== confirm.value) return (error.value = 'La confirmation du mot de passe ne correspond pas.')
   busy.value = true
   try {
-    await auth.changeCredentials(current.value, next.value, needsEmail ? email.value.trim() : undefined)
+    await auth.changeCredentials(next.value, needsEmail ? email.value.trim() : undefined)
     toast('Identifiants mis à jour. Bienvenue !')
     router.push({ name: 'dashboard' })
   } catch (e) {
@@ -34,7 +33,7 @@ async function submit() {
     } else error.value = 'Erreur inattendue.'
   } finally {
     busy.value = false
-    current.value = next.value = confirm.value = ''
+    next.value = confirm.value = ''
   }
 }
 </script>
@@ -48,9 +47,6 @@ async function submit() {
         (12 caractères minimum). Vous ne pouvez pas accéder au reste de l'application avant.
       </p>
       <p v-if="error" class="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-
-      <label class="label" for="cur">Mot de passe actuel</label>
-      <input id="cur" v-model="current" type="password" class="input mb-3" autocomplete="current-password" required />
 
       <template v-if="needsEmail">
         <label class="label" for="mail">Nouvelle adresse e-mail (identifiant)</label>

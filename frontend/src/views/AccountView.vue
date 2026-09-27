@@ -18,7 +18,7 @@ async function submit() {
   if (next.value !== confirm.value) return (error.value = 'La confirmation ne correspond pas.')
   try {
     const changed = email.value.trim().toLowerCase() !== auth.user?.email
-    await auth.changeCredentials(current.value, next.value, changed ? email.value.trim() : undefined)
+    await auth.changeCredentials(next.value, changed ? email.value.trim() : undefined, current.value)
     toast('Identifiants modifiés.')
     current.value = next.value = confirm.value = ''
     email.value = auth.user?.email ?? ''

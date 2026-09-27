@@ -109,7 +109,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
       </nav>
 
       <div class="px-3 pb-4">
-        <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-secondary w-full justify-center"><Settings :size="18" /> Administration</RouterLink>
+        <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-admin w-full justify-center"><Settings :size="18" /> Administration</RouterLink>
         <RouterLink v-else-if="isAdmin" to="/" class="btn-secondary w-full justify-center"><ArrowLeft :size="18" /> Retour à l'application</RouterLink>
       </div>
     </aside>
@@ -121,7 +121,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
         <form v-if="!isAdmin" class="flex w-full max-w-lg gap-2" role="search" @submit.prevent="submitSearch">
           <div class="relative min-w-0 flex-1">
             <Search :size="16" class="pointer-events-none absolute left-3.5 top-3 text-slate-500" />
-            <input v-model="q" type="search" minlength="2" maxlength="100" placeholder="Rechercher IP, sous-réseau, hôte, MAC, VLAN, baie…" aria-label="Recherche globale" class="input pl-10" />
+            <input v-model="q" type="search" minlength="2" maxlength="100" placeholder="Rechercher IP, sous-réseau, hôte, MAC, VLAN, baie, circuit…" aria-label="Recherche globale" class="input pl-10" />
           </div>
           <button type="submit" class="btn-default" aria-label="Lancer la recherche"><Search :size="16" /><span class="hidden lg:inline">Rechercher</span></button>
         </form>

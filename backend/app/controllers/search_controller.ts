@@ -5,11 +5,12 @@ import IpAddress from '#models/ip_address'
 import Vlan from '#models/vlan'
 import Rack from '#models/rack'
 import Device from '#models/device'
+import PabxCircuit from '#models/pabx_circuit'
 import { escapeLike } from '#services/text'
 import { parseIp, formatIp } from '#services/ip'
 import { accessFor, scope } from '#services/access'
 
-const TYPES = ['subnets', 'ips', 'vlans', 'sites', 'racks', 'devices'] as const
+const TYPES = ['subnets', 'ips', 'vlans', 'sites', 'racks', 'devices', 'circuits'] as const
 type SearchType = (typeof TYPES)[number]
 const LIMIT = 500
 
@@ -56,7 +57,7 @@ export function searchRange(q: string): Range | null {
 
 export default class SearchController {
   /**
-   * Recherche globale (page « Recherche » façon phpIPAM) : sous-réseaux, adresses IP, VLAN, sites, racks, équipements.
+   * Recherche globale (page « Recherche » façon phpIPAM) : sous-réseaux, adresses IP, VLAN, sites, racks, équipements, circuits PABX.
    * Chaque catégorie n'est renvoyée que si l'utilisateur peut la consulter, et dans son périmètre.
    * `types` (liste séparée par des virgules) restreint les catégories ; 500 résultats maximum par catégorie.
    */
@@ -69,10 +70,10 @@ export default class SearchController {
       .filter((t): t is SearchType => (TYPES as readonly string[]).includes(t))
     const wanted = new Set<SearchType>(asked.length ? asked : TYPES)
 
-    const typeKey: Record<SearchType, string> = { subnets: 'subnet', ips: 'ip_address', vlans: 'vlan', sites: 'site', racks: 'rack', devices: 'device' }
+    const typeKey: Record<SearchType, string> = { subnets: 'subnet', ips: 'ip_address', vlans: 'vlan', sites: 'site', racks: 'rack', devices: 'device', circuits: 'pabx_circuit' }
     const available = TYPES.filter((t) => access.can('view', typeKey[t]))
-    const out: Record<SearchType, any[]> = { subnets: [], ips: [], vlans: [], sites: [], racks: [], devices: [] }
-    const truncated: Record<SearchType, boolean> = { subnets: false, ips: false, vlans: false, sites: false, racks: false, devices: false }
+    const out: Record<SearchType, any[]> = { subnets: [], ips: [], vlans: [], sites: [], racks: [], devices: [], circuits: [] }
+    const truncated: Record<SearchType, boolean> = { subnets: false, ips: false, vlans: false, sites: false, racks: false, devices: false, circuits: false }
     const envelope = () => ({ query: q, limit: LIMIT, available, truncated, ...out })
     if (q.length < 2) return envelope()
 
@@ -201,6 +202,24 @@ export default class SearchController {
       site_name: d.site?.name ?? null,
       rack_id: d.rackId,
       rack_name: d.rack?.name ?? null,
+    }))
+
+    const circuits = await run('circuits', PabxCircuit, (query) =>
+      query
+        .where((w: any) => {
+          w.whereILike('name', like).orWhereILike('pabx_port', like).orWhereILike('endpoint_label', like).orWhereILike('description', like)
+          w.orWhereHas('hops', (h: any) => h.where((hw: any) => hw.whereILike('rack_label', like).orWhereILike('port', like)))
+        })
+        .preload('hops', (h: any) => h.orderBy('position'))
+        .orderBy('name')
+    )
+    out.circuits = circuits.map((c: PabxCircuit) => ({
+      id: c.id,
+      name: c.name,
+      pabx_port: c.pabxPort,
+      endpoint_label: c.endpointLabel,
+      description: c.description,
+      chain: c.hops.map((h) => `${h.rackLabel}/${h.port}`).join(' → '),
     }))
 
     return envelope()

@@ -161,7 +161,7 @@ async function remove() {
     <div v-show="tab === 'addresses'">
       <CrudTable :key="tableKey" ref="table" resource="ip-addresses" perm="ip_address" noun="une adresse IP" sort="address" :columns="columns" :fields="fields" :transform-for-edit="rowForEdit" :transform-payload="splitCustomPayload" :fixed-query="{ subnet_id: subnet.id }" :defaults="{ state: 'active' }"
         :filters="[{ param: 'state', label: 'État', options: Object.entries(stateLabels).map(([value, label]) => ({ value, label })) }]" :initial-q="highlight" @changed="() => { load(); map?.reload(); changelog?.reload() }">
-        <template #toolbar><button v-if="auth.can('add', 'ip_address')" class="btn-default" @click="firstFree"><Wand2 :size="14" /> Première IP libre</button></template>
+        <template #toolbar><button v-if="auth.can('add', 'ip_address')" class="btn-add" @click="firstFree"><Wand2 :size="14" /> Première IP libre</button></template>
         <template #cell-ip="{ row }"><span class="font-mono" :class="row.ip === highlight ? 'rounded bg-yellow-100 px-1' : ''">{{ row.ip }}</span></template>
         <template #cell-state="{ row }"><span class="badge" :class="stateClasses[row.state]">{{ stateLabels[row.state] }}</span></template>
         <template #cell-last_seen="{ row }">{{ fmtDate(row.last_seen) }}</template>

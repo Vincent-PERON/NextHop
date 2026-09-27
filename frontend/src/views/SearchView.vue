@@ -11,7 +11,7 @@ import { stateLabels, stateClasses, siteStatusLabels, rackStatusLabels, deviceSt
 import { formatCustomValue, type CustomFieldDef } from '@/composables/customFields'
 import { downloadCsv, toCsv, type CsvSection } from '@/composables/csv'
 
-type Kind = 'subnets' | 'ips' | 'vlans' | 'sites' | 'racks' | 'devices'
+type Kind = 'subnets' | 'ips' | 'vlans' | 'sites' | 'racks' | 'devices' | 'circuits'
 const KINDS: { key: Kind; label: string }[] = [
   { key: 'subnets', label: 'Sous-réseaux' },
   { key: 'ips', label: 'Adresses IP' },
@@ -19,6 +19,7 @@ const KINDS: { key: Kind; label: string }[] = [
   { key: 'sites', label: 'Sites' },
   { key: 'racks', label: 'Baies' },
   { key: 'devices', label: 'Équipements' },
+  { key: 'circuits', label: 'Équipements PABX' },
 ]
 
 const route = useRoute()
@@ -103,6 +104,12 @@ const columns: Record<string, Column[]> = {
     { key: 'management_ip', label: 'IP de gestion' },
     { key: 'status', label: 'Statut', text: (r) => deviceStatusLabels[r.status] ?? r.status },
   ],
+  circuits: [
+    { key: 'name', label: 'Circuit' },
+    { key: 'pabx_port', label: 'Port PABX' },
+    { key: 'chain', label: 'Rocades' },
+    { key: 'endpoint_label', label: 'Terminaison' },
+  ],
 }
 // adresses IP : colonnes natives + champs personnalisés « visibles » (comme dans le tableau du sous-réseau)
 const cfCols = computed(() => definitions.value.filter((d) => d.visible))
@@ -127,6 +134,7 @@ const titles: Record<Kind, string> = {
   sites: 'Résultats (liste des sites)',
   racks: 'Résultats (liste des baies)',
   devices: 'Résultats (liste des équipements)',
+  circuits: 'Résultats (liste des circuits PABX)',
 }
 const colsOf = (k: Kind) => (k === 'ips' ? ipColumns.value : columns[k])
 
@@ -155,7 +163,7 @@ function exportCsv() {
 </script>
 
 <template>
-  <PageHeader title="Recherche" subtitle="Cherchez un sous-réseau, une adresse IP (exacte, préfixe ou bloc CIDR), un nom d'hôte, une MAC, un VLAN, un site, une baie ou un équipement." />
+  <PageHeader title="Recherche" subtitle="Cherchez un sous-réseau, une adresse IP (exacte, préfixe ou bloc CIDR), un nom d'hôte, une MAC, un VLAN, un site, une baie, un équipement ou un circuit PABX." />
 
   <form class="card mb-6 p-4" role="search" @submit.prevent="submit">
     <div class="flex flex-wrap gap-2">
@@ -206,6 +214,7 @@ function exportCsv() {
             <RouterLink v-if="k.key === 'sites'" :to="`/sites/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>
             <RouterLink v-else-if="k.key === 'racks'" :to="`/racks/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>
             <RouterLink v-else-if="k.key === 'devices' && row.rack_id" :to="`/racks/${row.rack_id}`" class="font-medium text-brand-600 hover:underline">{{ row.name ?? '#' + row.id }}</RouterLink>
+            <RouterLink v-else-if="k.key === 'circuits'" to="/pabx-circuits" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>
             <template v-else>{{ row.name ?? '—' }}</template>
           </template>
           <template #cell-site_name="{ row }">

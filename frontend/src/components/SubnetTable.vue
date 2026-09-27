@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Plus, Search } from 'lucide-vue-next'
+import { Search } from 'lucide-vue-next'
 import { api, listAll } from '@/api/client'
 import FormModal, { type Field } from '@/components/FormModal.vue'
 import UsageBar from '@/components/UsageBar.vue'
 import { percentUsed, fmtTotal } from '@/composables/subnetMath'
 import { toast } from '@/composables/useUi'
-import { useAuth } from '@/stores/auth'
 import { vlanField, vlanLabel } from '@/composables/vlanField'
 
-const props = defineProps<{ siteId?: number | string; creatable?: boolean }>()
+const props = defineProps<{ siteId?: number | string }>()
 const emit = defineEmits<{ changed: [] }>()
-const auth = useAuth()
 
 const subnets = ref<any[]>([])
 const sites = ref<any[]>([])
@@ -55,7 +53,7 @@ function saved() {
   load()
   emit('changed')
 }
-defineExpose({ reload: load })
+defineExpose({ reload: load, openCreate: () => (adding.value = true) })
 </script>
 
 <template>
@@ -69,7 +67,6 @@ defineExpose({ reload: load })
         <option value="">Tous les sites</option>
         <option v-for="s in sites" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select>
-      <button v-if="creatable && auth.can('add', 'subnet')" class="btn-primary ml-auto" @click="adding = true"><Plus :size="14" /> Ajouter un sous-réseau</button>
     </div>
     <div class="overflow-x-auto">
       <table class="w-full">

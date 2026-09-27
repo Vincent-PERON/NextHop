@@ -41,6 +41,7 @@ test.group('rbac', (group) => {
     '/api/ip-addresses', '/api/ip-addresses/:id', '/api/vlans', '/api/vlans/:id', '/api/racks', '/api/racks/:id',
     '/api/rack-roles', '/api/rack-roles/:id', '/api/device-roles', '/api/device-roles/:id', '/api/device-types', '/api/device-types/:id',
     '/api/manufacturers', '/api/manufacturers/:id', '/api/custom-fields/definitions', '/api/racks/:id/elevation', '/api/racks/:id/reservations',
+    '/api/pabx-circuits', '/api/pabx-circuits/:id', '/api/fiber-circuits', '/api/fiber-circuits/:id',
     '/api/subnets/:id/free', '/api/subnets/:id/map', '/api/subnets/:id/changelog', '/api/subnets/:id/scans', '/api/scans/:id',
   ])
 
@@ -261,8 +262,12 @@ test.group('rbac', (group) => {
     assert.isTrue(me.must_change_credentials)
     assert.isFalse(me.must_change_email)
     ;(await client.get('/api/sites').loginAs(created)).assertStatus(403)
-    const change = await client.post('/api/auth/credentials').loginAs(created).withCsrfToken().json({ current_password: 'Un-autre-mot-de-passe-1', new_password: 'Encore-un-autre-mdp-2' })
+    // Changement forcé (première connexion) : le mot de passe actuel n'est pas exigé, l'utilisateur vient de le
+    // prouver en se connectant (voir AuthController.changeCredentials) — évite les erreurs de saisie constatées
+    // en production après une réinitialisation par un administrateur.
+    const change = await client.post('/api/auth/credentials').loginAs(created).withCsrfToken().json({ new_password: 'Encore-un-autre-mdp-2' })
     change.assertStatus(200)
+    assert.isFalse(change.body().must_change_credentials)
 
     // garde-fous : ni suppression, ni désactivation, ni rétrogradation de soi-même
     ;(await client.delete(`/api/users/${admin.id}`).loginAs(admin).withCsrfToken()).assertStatus(409)
@@ -285,6 +290,26 @@ test.group('rbac', (group) => {
     const log = await db.from('audit_logs').where('entity_type', 'user').where('entity_id', target.id).orderBy('id', 'desc').first()
     assert.notInclude(JSON.stringify(log), 'Mot-de-passe-secret-42')
     assert.include(JSON.stringify(log.changes), 'password_changed')
+
+    // Le compte visé se connecte avec le mot de passe fixé par l'administrateur, puis peut le remplacer sans
+    // avoir à le ressaisir comme « mot de passe actuel » : il vient de le prouver en se connectant à l'instant
+    // (reproduit le cas signalé en production : confusion entre les deux champs sur cet écran forcé).
+    await target.refresh()
+    const login = await client.post('/api/auth/login').withCsrfToken().json({ email: target.email, password: 'Mot-de-passe-secret-42' })
+    login.assertStatus(200)
+    const change = await client.post('/api/auth/credentials').loginAs(target).withCsrfToken().json({ new_password: 'Un-nouveau-mdp-personnel-1' })
+    change.assertStatus(200)
+    assert.isFalse(change.body().must_change_credentials)
+  })
+
+  test('changement volontaire des identifiants (Mon compte) : le mot de passe actuel reste exigé et vérifié', async ({ client, assert }) => {
+    const user = await mkUser() // must_change_credentials = false par défaut
+    ;(await client.post('/api/auth/credentials').loginAs(user).withCsrfToken().json({ new_password: 'Un-nouveau-mdp-1' })).assertStatus(422)
+    const wrong = await client.post('/api/auth/credentials').loginAs(user).withCsrfToken().json({ current_password: 'un-mauvais-mot-de-passe', new_password: 'Un-nouveau-mdp-1' })
+    wrong.assertStatus(400)
+    const ok = await client.post('/api/auth/credentials').loginAs(user).withCsrfToken().json({ current_password: PASSWORD, new_password: 'Un-nouveau-mdp-1' })
+    ok.assertStatus(200)
+    assert.isFalse(ok.body().must_change_credentials)
   })
 
   test('groupes et autorisations : CRUD, référentiel, validation des types/actions/contraintes', async ({ client, assert }) => {

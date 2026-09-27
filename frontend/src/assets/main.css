@@ -140,6 +140,11 @@
   @apply btn border-slate-900 bg-slate-900 text-paper hover:bg-slate-800;
 }
 
+/* Boutons « Ajouter » des pages de listes (sous-réseaux, circuits PABX, liaisons fibre…) : vert de marque dédié. */
+@utility btn-add {
+  @apply btn border-transparent bg-[#2D7B60] text-white hover:bg-[#266852];
+}
+
 @utility btn-secondary {
   @apply btn border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover;
 }
@@ -150,6 +155,11 @@
 
 @utility btn-danger {
   @apply btn border-red-300 bg-surface text-red-700 hover:bg-red-50;
+}
+
+/* Bouton « Administration » de la sidebar : rouge plein, pour marquer le passage en zone d'administration. */
+@utility btn-admin {
+  @apply btn border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700;
 }
 
 @utility btn-sm {

@@ -54,9 +54,11 @@ export const useAuth = defineStore('auth', {
     async completeSso(ticket: string) {
       this.user = await api.post<User>('/auth/sso/exchange', { ticket })
     },
-    async changeCredentials(currentPassword: string, newPassword: string, newEmail?: string) {
+    // `currentPassword` est facultatif : non exigé après une réinitialisation par un administrateur, où
+    // l'utilisateur vient de le prouver en se connectant (voir AuthController.changeCredentials).
+    async changeCredentials(newPassword: string, newEmail?: string, currentPassword?: string) {
       this.user = await api.post<User>('/auth/credentials', {
-        current_password: currentPassword,
+        ...(currentPassword ? { current_password: currentPassword } : {}),
         new_password: newPassword,
         ...(newEmail ? { new_email: newEmail } : {}),
       })
