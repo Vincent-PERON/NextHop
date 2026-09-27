@@ -1,4 +1,4 @@
-import { Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, LayoutDashboard, Zap } from 'lucide-vue-next'
+import { Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -8,15 +8,10 @@ export interface NavSection { title: string; items: NavItem[] }
 
 export const appNav: NavSection[] = [
   { title: '', items: [
-    { to: '/', label: 'Tableau de bord', icon: LayoutDashboard },
-  ] },
-  { title: 'IPAM', items: [
-    { to: '/subnets', label: 'Sous-réseaux', icon: Network, perms: [['view', 'subnet']] },
-    { to: '/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']] },
+    { to: '/subnets', label: 'Adresses IP', icon: Network, perms: [['view', 'subnet']] },
     { to: '/fiber-circuits', label: 'Liaison Fibres', icon: Zap, perms: [['view', 'fiber_circuit']] },
-  ] },
-  { title: 'Baies', items: [
     { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },
+    { to: '/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']] },
   ] },
   { title: 'Outils', items: [
     { to: '/tools/subnet-calculator', label: 'Calculateur de masque', icon: Calculator },
