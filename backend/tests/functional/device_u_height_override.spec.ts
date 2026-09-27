@@ -38,7 +38,7 @@ test.group('hauteur (U) propre à un équipement (remplace celle du type)', (gro
 
   test('la surcharge élargit le placement réellement occupé : un autre équipement ne peut pas s’intercaler', async ({ client }) => {
     const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device', 'rack'], actions: ['view', 'add', 'change'] }))
+    await grant(user, await mkPerm({ types: ['device', 'rack'], actions: ['add', 'change'] }))
     const { site, rack, type, role } = await mkSetup()
 
     const big = await Device.create({ name: 'Gros', deviceTypeId: type.id, roleId: role.id, siteId: site.id, rackId: rack.id, position: 5, face: 'front', status: 'active', uHeightOverride: 4 })
@@ -62,8 +62,7 @@ test.group('hauteur (U) propre à un équipement (remplace celle du type)', (gro
   })
 
   test('l’élévation et l’occupation de la baie reflètent la hauteur propre à l’équipement, pas celle du type', async ({ client, assert }) => {
-    const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device', 'rack'], actions: ['view'] }))
+    const user = await mkUser() // baie et équipement sont en lecture seule par défaut
     const { site, rack, type, role } = await mkSetup()
     await Device.create({ name: 'Gros', deviceTypeId: type.id, roleId: role.id, siteId: site.id, rackId: rack.id, position: 5, face: 'front', status: 'active', uHeightOverride: 4 })
 

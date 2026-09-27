@@ -18,30 +18,57 @@
 | Espace Administration                                 | Bouton « Administration » en bas de la sidebar (visible si le compte a accès à au moins une page d'admin), qui affiche une sidebar dédiée : **IPAM** (menu déroulant : Sites & groupes de sites, création des sous-réseaux, **VLAN** — numéro 802.1Q 1-4094 unique, un VLAN utilisé ne peut pas être supprimé —, **Champs personnalisés**), **Racks** (menu déroulant : Équipements, Types d'équipement, Fabricants, Rôles), **Utilisateurs** (menu déroulant : Utilisateurs, Groupes, Autorisations), **Connexion (LDAP / SSO)**, **Paramètres e-mails** (serveur et compte SMTP, e-mail de test), **Journal d'audit**. Chaque entrée n'apparaît que si le compte a le droit correspondant                                                                                                                             |
 | Champs personnalisés (façon phpIPAM)                  | Administration › IPAM › Champs personnalisés : champs supplémentaires des **adresses IP** (texte, texte long, entier, oui/non, date, liste de choix), obligatoires ou non, ordonnés, et affichables en **colonnes du tableau des adresses** du sous-réseau. Saisis dans le formulaire d'ajout/modification d'une IP ; chaque changement apparaît champ par champ dans le changelog. Aucun nom technique à saisir (clé interne générée à partir du libellé) ; le type est définitif ; supprimer un champ efface ses valeurs                                                                                                                                                                                                                                                                                              |
 | Connexion externe (LDAP, Microsoft, Google Workspace) | Administration › Connexion (LDAP / SSO) : trois fournisseurs à activer séparément, avec test de configuration. **LDAP / Active Directory** (ldaps:// ou STARTTLS, compte de service, DN de base, filtre complémentaire, attributs e-mail / nom), **Microsoft Entra ID** et **Google Workspace** (OpenID Connect : code + PKCE, un seul locataire / domaine autorisé). Les boutons apparaissent sur la page de connexion ; la connexion locale reste disponible en secours. Comptes rapprochés par e-mail, ou créés automatiquement (option, désactivée par défaut) en **lecture seule**, avec un groupe par défaut facultatif                                                                                                                                                                                           |
-| Utilisateurs, groupes, autorisations (façon NetBox)   | **Lecture seule par défaut** : tout utilisateur peut consulter sites, sous-réseaux, adresses IP, racks (et leurs données de référence). Des **autorisations** (attribuées à des **groupes**, ou directement à un utilisateur) ajoutent des droits d'écriture _granulaires_ : types d'objets (liste double) × actions × **contraintes JSON** facultatives (ex. `{"subnet_id": [1, 2]}`), activables/désactivables. Attribuables : adresses IP (ajouter/modifier/supprimer), sous-réseaux (modifier/supprimer/scanner/découper), racks (ajouter/modifier/supprimer), réservations d'unités (ajouter/supprimer), équipements (consulter/ajouter/modifier). Tout le reste, y compris **tout l'espace Administration**, est réservé aux **super-utilisateurs** (le bouton « Administration » n'apparaît pas pour les autres) |
+| Utilisateurs, groupes, autorisations (façon NetBox)   | **Lecture seule par défaut** : tout utilisateur peut consulter sites, sous-réseaux, adresses IP, racks, **équipements (y compris leurs photos)** et leurs données de référence. Des **autorisations** (attribuées à des **groupes**, ou directement à un utilisateur) ajoutent des droits d'écriture _granulaires_ : types d'objets (liste double) × actions × **contraintes JSON** facultatives (ex. `{"subnet_id": [1, 2]}`), activables/désactivables. Attribuables : sous-réseaux (ajouter/modifier/supprimer/scanner/découper), adresses IP (ajouter/modifier/supprimer), racks (ajouter/modifier/supprimer), réservations d'unités (ajouter/supprimer), équipements (ajouter/modifier/supprimer), circuits PABX et liaisons fibre (ajouter/modifier/supprimer). Tout le reste, y compris **tout l'espace Administration**, est réservé aux **super-utilisateurs** (le bouton « Administration » n'apparaît pas pour les autres) |
 | Changelog                                             | Onglet par sous-réseau : ajouts, modifications (avant → après) et suppressions d'adresses IP, avec utilisateur et date (import de scan inclus)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Recherche globale (façon phpIPAM) | Le champ de l'en-tête ouvre une **page de résultats** : sous-réseaux, adresses IP (regroupées par sous-réseau, champs personnalisés en colonnes), VLAN, sites, racks, équipements. Accepte une adresse exacte (renvoie les sous-réseaux qui la contiennent), un **préfixe** (`192.168`, `10.20.`), un **bloc CIDR** (`10.0.0.0/24`), un nom d'hôte, une MAC, un propriétaire, une valeur de champ personnalisé, un numéro ou nom de VLAN… Cases à cocher par catégorie, filtre et pagination locaux, **export CSV** (formules neutralisées), 500 résultats maximum par catégorie (signalé). Limitée aux catégories et au périmètre que le compte peut consulter |
 | Transverse | Journal d'audit, tableau de bord |
 
 Non repris volontairement : module Rack de phpIPAM, VLAN/VRF, NAT, circuits, clients (hors périmètre de la v1).
 
-## Déploiement en production (Docker Compose)
+## Docker Compose (essai local et production)
 
-Le dossier `deploy/` contient une pile prête pour un VPS : **Caddy** (HTTPS automatique) + API + **MariaDB**, avec conteneurs durcis, base isolée, sauvegarde (`backup.sh`). Guide complet, pas à pas : **[deploiment.md](deploiment.md)**.
+Une seule pile Docker (`docker-compose.yml`, à la racine) sert les deux usages : **Caddy** (HTTPS automatique) + API + **MariaDB**, avec conteneurs durcis, base isolée, sauvegarde (`backup.sh`). `docker-compose.override.yml` est chargé automatiquement en plus par `docker compose` (publie le port MariaDB sur `127.0.0.1`, pour un essai local ou le développement natif ci-dessous) ; il n'est pas chargé avec `docker compose -f docker-compose.yml ...`, à utiliser en production. Guide complet de déploiement, pas à pas : **[deploiment.md](deploiment.md)**.
+
+Les données de MariaDB — **y compris les photos d'équipements** (baies), stockées en base — vivent dans `data/mariadb/` à la racine du projet (répertoire réel, pas un volume Docker nommé) : visibles, sauvegardables et déplaçables directement depuis l'hôte, jamais commitées (`.gitignore`). Ne sauvegardez pas ce répertoire par simple copie pendant que la base tourne (fichiers incohérents) : utilisez `./backup.sh` (dump SQL cohérent), voir plus bas.
+
+### Essayer l'application (Docker, en local)
+
+Fait tourner toute la pile (interface, API, base) en local, sans nom de domaine ni certificat public — utile pour découvrir l'application ou vérifier un changement avant de le déployer.
 
 ```bash
-cd deploy && cp .env.example .env   # renseigner .env (domaine, secrets, mot de passe initial)
+cp .env.example .env
+# éditer .env : laisser DOMAIN=localhost, renseigner APP_KEY (openssl rand -hex 32), les mots de passe MariaDB
+# (openssl rand -hex 24) et ADMIN_INITIAL_PASSWORD (12 caractères minimum)
 docker compose up -d --build
+docker compose ps                # attendre que backend et db soient « healthy »
 ```
 
-## Démarrage (développement)
+Ouvrez **https://localhost** : Caddy présente un certificat local auto-signé, que le navigateur signale comme non
+fiable (normal en local — l'accepter manuellement). Connexion avec `ADMIN_INITIAL_EMAIL` (ou `admin@domain.com`
+par défaut) et `ADMIN_INITIAL_PASSWORD` ; voir « Première connexion » ci-dessous.
+
+```bash
+docker compose down          # arrêter (les données restent dans data/mariadb et les volumes caddy-*)
+docker compose down -v       # arrêter et supprimer les volumes caddy-* (certificats) ; data/mariadb n'est PAS touché
+```
+
+Pour repartir d'une base vide, supprimez vous-même `data/mariadb/` (après un arrêt propre : `docker compose down`).
+
+### Déploiement en production
+
+```bash
+cp .env.example .env   # renseigner .env (domaine public réel, secrets, mot de passe initial)
+docker compose -f docker-compose.yml up -d --build
+```
+
+## Démarrage (développement natif)
 
 Prérequis : Node.js ≥ 22, Docker.
 
 ```bash
-# 1. Secrets de la base (jamais commités)
-cp .env.example .env          # puis remplacer chaque "change-me" (openssl rand -hex 24)
-docker compose up -d
+# 1. Base de données seule (backend/frontend tournent nativement, ci-dessous)
+cp .env.example .env          # remplacer les mots de passe MariaDB (openssl rand -hex 24) ; DOMAIN/APP_KEY/etc. inutiles ici
+docker compose up -d db
 
 # 2. Backend
 cd backend
@@ -80,7 +107,7 @@ Administration › Connexion (LDAP / SSO) : renseigner le fournisseur, **enregis
 
 Les comptes existants sont devenus **super-utilisateurs** à la migration. Un utilisateur créé dans Administration › Utilisateurs est un utilisateur « classique » : **lecture seule** sur sites, sous-réseaux, adresses IP et racks, sans accès à l'Administration. On lui ajoute des droits en le plaçant dans un **groupe** portant des autorisations (ou en lui en donnant directement). Exemple : un groupe « Exploitation IP » avec l'autorisation _Adresse IP : ajouter, modifier, supprimer_ et rien sur les racks → il gère les IP mais reste en lecture seule sur les racks.
 
-Règles : un utilisateur cumule les autorisations **activées** de ses groupes et ses autorisations directes ; les contraintes de plusieurs autorisations sur un même type s'additionnent (OU), une autorisation sans contrainte lève la restriction. La lecture par défaut est **toujours** accordée : une autorisation ne peut pas la retirer, et ses contraintes ne limitent que l'écriture. Écrire hors périmètre est refusé (403). Les contraintes ne portent que sur les colonnes listées pour le type (indiquées dans le formulaire). La création de sous-réseaux, les sites, VLAN, champs personnalisés, catalogue (types, fabricants, rôles), la suppression d'équipements, les comptes, groupes, autorisations, le SMTP et le journal d'audit sont **réservés aux super-utilisateurs**.
+Règles : un utilisateur cumule les autorisations **activées** de ses groupes et ses autorisations directes ; les contraintes de plusieurs autorisations sur un même type s'additionnent (OU), une autorisation sans contrainte lève la restriction. La lecture par défaut est **toujours** accordée : une autorisation ne peut pas la retirer, et ses contraintes ne limitent que l'écriture. Écrire hors périmètre est refusé (403). Les contraintes ne portent que sur les colonnes listées pour le type (indiquées dans le formulaire). Les sites, VLAN, champs personnalisés, catalogue (types, fabricants, rôles), les comptes, groupes, autorisations, le SMTP et le journal d'audit sont **réservés aux super-utilisateurs**.
 
 Mot de passe oublié (accès local au serveur) : `cd backend && npm run admin:reset` remet le compte aux identifiants par défaut,
 avec changement obligatoire à la connexion suivante (en Docker : voir deploiment.md ; le script ne fait rien sans `ADMIN_RESET=1`).
@@ -136,7 +163,7 @@ cd frontend && npm run typecheck
 
 - Servir l'ensemble (UI + `/api`) **en HTTPS sur une même origine** via un reverse proxy (Caddy/Nginx) ; `NODE_ENV=production` active les cookies `secure`.
 - Générer un `APP_KEY` unique et fort, et le sauvegarder (il chiffre sessions et communautés SNMP).
-- Mots de passe MariaDB forts, sauvegardes chiffrées du volume `ipam-db`.
+- Mots de passe MariaDB forts, sauvegardes chiffrées du répertoire `data/mariadb`.
 - CSP recommandée pour le frontend (à poser au niveau du reverse proxy) :
 
   ```

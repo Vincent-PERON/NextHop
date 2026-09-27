@@ -4,6 +4,9 @@ node_modules/
 dist/
 build/
 .DS_Store
+/backups/
+# Données MariaDB (docker-compose.yml) : fichiers binaires réels de la base, jamais commités
+/data/
 
 # Fichier de verrouillage vide à la racine (aucun package.json ici)
 /package-lock.json

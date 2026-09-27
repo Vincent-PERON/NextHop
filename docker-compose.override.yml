@@ -1,0 +1,16 @@
+# Chargé automatiquement par `docker compose` en plus de docker-compose.yml (mécanisme standard Compose) :
+# confort pour un essai local ou le développement natif (backend/frontend lancés en dehors de Docker), jamais
+# pour la production. Publie le port MariaDB sur la boucle locale, pour :
+#  - le développement natif (`npm run dev`), qui se connecte à 127.0.0.1:3306 (voir backend/.env.example) ;
+#  - inspecter la base avec un client SQL pendant un essai local.
+# En production, démarrer explicitement sans ce fichier : `docker compose -f docker-compose.yml up -d --build`.
+services:
+  db:
+    ports:
+      - "127.0.0.1:3306:3306"
+networks:
+  # Le réseau `data` est déclaré `internal: true` dans docker-compose.yml (base de données isolée, sans accès
+  # entrant ni sortant) : Docker refuse alors silencieusement de publier le port ci-dessus (pas d'erreur, le
+  # port n'écoute juste jamais). On lève cette restriction uniquement quand ce fichier est chargé.
+  data:
+    internal: false

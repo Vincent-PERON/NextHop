@@ -33,6 +33,8 @@ const props = defineProps<{
   routeBase?: string
   /** Si défini (sans routeBase), seul « Modifier » ouvre une page dédiée (`<base>/<id>`) ; Ajouter reste modal. */
   editRouteBase?: string
+  /** Masque le bouton « Ajouter » interne : la page l'affiche elle-même (ex. dans le PageHeader) et appelle openCreate(). */
+  hideAdd?: boolean
 }>()
 
 const auth = useAuth()
@@ -122,7 +124,7 @@ defineExpose({ reload: load, openCreate: (prefill?: Record<string, any>) => (edi
         <option v-for="o in filterOptions[f.param] ?? []" :key="String(o.value)" :value="o.value">{{ o.label }}</option>
       </select>
       <slot name="toolbar" />
-      <template v-if="may('add')">
+      <template v-if="!hideAdd && may('add')">
         <RouterLink v-if="routeBase" :to="`${routeBase}/new`" class="btn-primary ml-auto"><Plus :size="14" /> Ajouter</RouterLink>
         <button v-else class="btn-primary ml-auto" @click="editing = { row: null }"><Plus :size="14" /> Ajouter</button>
       </template>

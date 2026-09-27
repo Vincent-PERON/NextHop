@@ -55,9 +55,20 @@ test.group('device images', (group) => {
     return file
   }
 
+  test('lecture seule par défaut : un utilisateur sans autorisation voit quand même la photo', async ({ client, assert }) => {
+    const admin = await mkUser()
+    await grant(admin, await mkPerm({ types: ['device'], actions: ['change'] }))
+    const device = await mkDevice()
+    ;(await client.put(`/api/devices/${device.id}/image/front`).file('image', pngPath()).loginAs(admin).withCsrfToken()).assertStatus(200)
+
+    const viewer = await mkUser() // aucune autorisation
+    const res = await client.get(`/api/devices/${device.id}/image/front`).loginAs(viewer)
+    res.assertStatus(200)
+    assert.equal(res.response.headers['content-type'], 'image/png')
+  })
+
   test('sans le droit de modifier : upload refusé (403)', async ({ client }) => {
-    const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device'], actions: ['view'] }))
+    const user = await mkUser() // la consultation est en lecture seule par défaut, mais pas la modification
     const device = await mkDevice()
     const res = await client
       .put(`/api/devices/${device.id}/image/front`)
@@ -69,7 +80,7 @@ test.group('device images', (group) => {
 
   test("avec le droit : upload accepté, servi avec le bon type, puis retirable", async ({ client, assert }) => {
     const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device'], actions: ['view', 'change'] }))
+    await grant(user, await mkPerm({ types: ['device'], actions: ['change'] }))
     const device = await mkDevice()
 
     const up = await client.put(`/api/devices/${device.id}/image/front`).file('image', pngPath()).loginAs(user).withCsrfToken()
@@ -94,7 +105,7 @@ test.group('device images', (group) => {
 
   test('fichier dont le contenu ne correspond pas à une image : rejeté (422), quelle que soit son extension', async ({ client }) => {
     const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device'], actions: ['view', 'change'] }))
+    await grant(user, await mkPerm({ types: ['device'], actions: ['change'] }))
     const device = await mkDevice()
     const res = await client.put(`/api/devices/${device.id}/image/front`).file('image', textPath()).loginAs(user).withCsrfToken()
     res.assertStatus(422)
@@ -102,7 +113,7 @@ test.group('device images', (group) => {
 
   test('face inconnue : 404', async ({ client }) => {
     const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device'], actions: ['view', 'change'] }))
+    await grant(user, await mkPerm({ types: ['device'], actions: ['change'] }))
     const device = await mkDevice()
     const res = await client.put(`/api/devices/${device.id}/image/side`).file('image', pngPath()).loginAs(user).withCsrfToken()
     res.assertStatus(404)

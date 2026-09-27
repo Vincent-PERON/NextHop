@@ -1,7 +1,7 @@
 /**
  * Modèle d'accès :
  *  1. Lecture seule par défaut : tout utilisateur actif peut CONSULTER les types marqués `baseline`
- *     (sites, sous-réseaux, adresses IP, racks et leurs données de référence).
+ *     (sites, sous-réseaux, adresses IP, racks, équipements — y compris leurs photos — et leurs données de référence).
  *  2. Des autorisations (groupes / utilisateurs) ajoutent des droits d'écriture sur les types `grantable`.
  *  3. Tout le reste (écriture sur les autres types, comptes, groupes, autorisations, SMTP, journal d'audit,
  *     champs personnalisés…) est réservé aux super-utilisateurs, via l'espace Administration.
@@ -41,8 +41,7 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     label: 'Sous-réseau',
     group: 'IPAM',
     baseline: true,
-    // la création de sous-réseaux se fait dans l'administration : réservée aux super-utilisateurs
-    grantable: ['change', 'delete', 'scan', 'split'],
+    grantable: ['add', 'change', 'delete', 'scan', 'split'],
     constraintFields: ['id', 'site_id', 'vlan_id', 'version'],
     extraActions: [
       { key: 'scan', label: 'Scanner (scan d’état et de découverte, import des hôtes)' },
@@ -58,8 +57,9 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
   { key: 'rack', label: 'Baie', group: 'Baies', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id', 'status', 'role_id'] },
   { key: 'rack_reservation', label: "Réservation d'unités", group: 'Baies', baseline: true, grantable: ['add', 'delete'], constraintFields: ['id', 'rack_id'] },
   { key: 'rack_role', label: 'Rôle de baie', group: 'Baies', baseline: true, constraintFields: ['id'] },
-  // équipements : ajout / modification depuis la vue élévation d'une baie ; suppression réservée à l'administration
-  { key: 'device', label: 'Équipement', group: 'Baies', grantable: ['view', 'add', 'change'], constraintFields: ['id', 'site_id', 'rack_id', 'role_id', 'status', 'device_type_id'] },
+  // équipements : consultation (fiche, photos) en lecture seule par défaut comme le reste ; gestion complète
+  // (ajout/modification/suppression) depuis la vue élévation d'une baie, à accorder explicitement
+  { key: 'device', label: 'Équipement', group: 'Baies', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id', 'rack_id', 'role_id', 'status', 'device_type_id'] },
   { key: 'device_type', label: "Type d'équipement", group: 'Baies', baseline: true, constraintFields: ['id', 'manufacturer_id'] },
   { key: 'manufacturer', label: 'Fabricant', group: 'Baies', baseline: true, constraintFields: ['id'] },
   { key: 'device_role', label: "Rôle d'équipement", group: 'Baies', baseline: true, constraintFields: ['id'] },

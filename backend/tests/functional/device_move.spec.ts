@@ -47,8 +47,7 @@ test.group('device move (glisser-déposer dans la vue élévation)', (group) => 
   }
 
   test('sans le droit de modifier : refusé (403)', async ({ client }) => {
-    const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device'], actions: ['view'] }))
+    const user = await mkUser() // la consultation est en lecture seule par défaut, mais pas la modification
     const { device } = await mkRackWithDevice(1)
     const res = await client.put(`/api/devices/${device.id}/move`).json({ position: 5, face: 'front' }).loginAs(user).withCsrfToken()
     res.assertStatus(403)
@@ -56,7 +55,7 @@ test.group('device move (glisser-déposer dans la vue élévation)', (group) => 
 
   test('avec le droit : déplace l’équipement et journalise le changement', async ({ client, assert }) => {
     const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device'], actions: ['view', 'change'] }))
+    await grant(user, await mkPerm({ types: ['device'], actions: ['change'] }))
     const { device } = await mkRackWithDevice(1)
 
     const res = await client.put(`/api/devices/${device.id}/move`).json({ position: 5, face: 'rear' }).loginAs(user).withCsrfToken()
@@ -72,7 +71,7 @@ test.group('device move (glisser-déposer dans la vue élévation)', (group) => 
 
   test('emplacement déjà occupé par un autre équipement : rejeté (422), rien ne change', async ({ client, assert }) => {
     const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device'], actions: ['view', 'change'] }))
+    await grant(user, await mkPerm({ types: ['device'], actions: ['change'] }))
     const { rack, type, role, site, device } = await mkRackWithDevice(1)
     const other = await Device.create({ name: 'Autre', deviceTypeId: type.id, roleId: role.id, siteId: site.id, rackId: rack.id, position: 10, face: 'front', status: 'active' })
 
@@ -85,7 +84,7 @@ test.group('device move (glisser-déposer dans la vue élévation)', (group) => 
 
   test('hors des limites de la baie : rejeté (422)', async ({ client }) => {
     const user = await mkUser()
-    await grant(user, await mkPerm({ types: ['device'], actions: ['view', 'change'] }))
+    await grant(user, await mkPerm({ types: ['device'], actions: ['change'] }))
     const { device } = await mkRackWithDevice(1)
     const res = await client.put(`/api/devices/${device.id}/move`).json({ position: 25, face: 'front' }).loginAs(user).withCsrfToken()
     res.assertStatus(422)

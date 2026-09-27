@@ -9,6 +9,11 @@ import Site from '#models/site'
 import Subnet from '#models/subnet'
 import IpAddress from '#models/ip_address'
 import CustomField from '#models/custom_field'
+import Rack from '#models/rack'
+import Manufacturer from '#models/manufacturer'
+import DeviceRole from '#models/device_role'
+import DeviceType from '#models/device_type'
+import Device from '#models/device'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
 
@@ -34,6 +39,14 @@ test.group('rbac', (group) => {
     const size = 1n << BigInt(32 - Number(mask))
     return Subnet.create({ siteId, version: 4, mask: Number(mask), networkStart: n, networkEnd: n + size - 1n } as any)
   }
+  const mkDevice = async () => {
+    const site = await mkSite()
+    const rack = await Rack.create({ name: `R${uniq()}`, siteId: site.id, uHeight: 20 })
+    const manufacturer = await Manufacturer.create({ name: `M${uniq()}`, slug: `m-${uniq()}` })
+    const role = await DeviceRole.create({ name: `Ro${uniq()}`, slug: `ro-${uniq()}`, color: '2196f3' })
+    const type = await DeviceType.create({ manufacturerId: manufacturer.id, model: `T${uniq()}`, slug: `t-${uniq()}`, uHeight: 1, isFullDepth: false })
+    return Device.create({ name: `D${uniq()}`, deviceTypeId: type.id, roleId: role.id, siteId: site.id, rackId: rack.id, position: 1, face: 'front', status: 'active' })
+  }
 
   // Lecture seule par défaut : ces routes GET restent ouvertes à un utilisateur sans aucune autorisation
   const READ_ONLY_BY_DEFAULT = new Set([
@@ -41,6 +54,7 @@ test.group('rbac', (group) => {
     '/api/ip-addresses', '/api/ip-addresses/:id', '/api/vlans', '/api/vlans/:id', '/api/racks', '/api/racks/:id',
     '/api/rack-roles', '/api/rack-roles/:id', '/api/device-roles', '/api/device-roles/:id', '/api/device-types', '/api/device-types/:id',
     '/api/manufacturers', '/api/manufacturers/:id', '/api/custom-fields/definitions', '/api/racks/:id/elevation', '/api/racks/:id/reservations',
+    '/api/devices', '/api/devices/:id', '/api/devices/:id/changelog', '/api/devices/:id/image/:face',
     '/api/pabx-circuits', '/api/pabx-circuits/:id', '/api/fiber-circuits', '/api/fiber-circuits/:id',
     '/api/subnets/:id/free', '/api/subnets/:id/map', '/api/subnets/:id/changelog', '/api/subnets/:id/scans', '/api/scans/:id',
   ])
@@ -67,7 +81,7 @@ test.group('rbac', (group) => {
     assert.deepEqual(failures, [])
   })
 
-  test('lecture seule par défaut : voit sous-réseaux, sites, racks ; ne voit ni équipements ni administration', async ({ client, assert }) => {
+  test('lecture seule par défaut : voit sous-réseaux, sites, racks, équipements ; pas l’administration', async ({ client, assert }) => {
     const user = await mkUser()
     await Subnet.query().delete()
     const site = await mkSite('Visible')
@@ -75,18 +89,18 @@ test.group('rbac', (group) => {
     ;(await client.get('/api/sites').loginAs(user)).assertStatus(200)
     ;(await client.get(`/api/subnets/${sub.id}`).loginAs(user)).assertStatus(200)
     ;(await client.get('/api/racks').loginAs(user)).assertStatus(200)
-    ;(await client.get('/api/devices').loginAs(user)).assertStatus(403)
+    ;(await client.get('/api/devices').loginAs(user)).assertStatus(200)
     ;(await client.get('/api/audit-logs').loginAs(user)).assertStatus(403)
 
     const me = (await client.get('/api/auth/me').loginAs(user)).body()
     assert.isFalse(me.is_superuser)
     assert.deepEqual(me.permissions.subnet, ['view'])
     assert.deepEqual(me.permissions.rack, ['view'])
-    assert.notProperty(me.permissions, 'device')
+    assert.deepEqual(me.permissions.device, ['view'])
 
     const stats = (await client.get('/api/stats').loginAs(user)).body()
     assert.equal(stats.counts.subnets, 1)
-    assert.notProperty(stats.counts, 'devices')
+    assert.isNumber(stats.counts.devices) // désormais présent (lecture par défaut), quel que soit le nombre existant
     assert.lengthOf((await client.get('/api/search').qs({ q: 'Visible' }).loginAs(user)).body().sites, 1)
   })
 
@@ -155,8 +169,27 @@ test.group('rbac', (group) => {
     ;(await client.put(`/api/subnets/${sb.id}`).loginAs(user).withCsrfToken().json({ name: 'non' })).assertStatus(403)
     ;(await client.delete(`/api/subnets/${sb.id}`).loginAs(user).withCsrfToken()).assertStatus(403)
     ;(await client.delete(`/api/subnets/${sa.id}`).loginAs(user).withCsrfToken()).assertStatus(204)
-    // la création de sous-réseaux reste réservée aux super-utilisateurs
+    // « add » n'a pas été accordé (seulement change/delete) : la création reste refusée
     ;(await client.post('/api/subnets').loginAs(user).withCsrfToken().json({ site_id: a.id, cidr: '198.51.103.0/24' })).assertStatus(403)
+  })
+
+  test('sous-réseaux : la création est désormais attribuable comme les autres actions', async ({ client, assert }) => {
+    const user = await mkUser()
+    await Subnet.query().delete()
+    const site = await mkSite()
+    await via(user, await mkPerm({ types: ['subnet'], actions: ['add'] }))
+    const res = await client.post('/api/subnets').loginAs(user).withCsrfToken().json({ site_id: site.id, cidr: '198.51.104.0/24' })
+    res.assertStatus(201)
+    assert.equal(res.body().cidr, '198.51.104.0/24')
+  })
+
+  test('équipements : la suppression est désormais attribuable comme l’ajout et la modification', async ({ client, assert }) => {
+    const user = await mkUser()
+    const device = await mkDevice()
+    ;(await client.delete(`/api/devices/${device.id}`).loginAs(user).withCsrfToken()).assertStatus(403)
+    await via(user, await mkPerm({ types: ['device'], actions: ['delete'] }))
+    ;(await client.delete(`/api/devices/${device.id}`).loginAs(user).withCsrfToken()).assertStatus(204)
+    assert.isNull(await Device.find(device.id))
   })
 
   test('contraintes sur les adresses IP : impossible de déplacer une adresse hors du périmètre', async ({ client }) => {
@@ -210,14 +243,12 @@ test.group('rbac', (group) => {
 
   test('administration : toutes les autorisations attribuables ne donnent jamais accès aux routes réservées aux super-utilisateurs', async ({ client }) => {
     const user = await mkUser()
-    const perm = await mkPerm({ types: ['subnet', 'ip_address', 'rack', 'rack_reservation', 'device'], actions: ['view', 'add', 'change', 'delete', 'scan', 'split'] })
+    const perm = await mkPerm({ types: ['subnet', 'ip_address', 'rack', 'rack_reservation', 'device'], actions: ['add', 'change', 'delete', 'scan', 'split'] })
     await user.related('permissions').attach([perm.id])
     for (const url of ['/api/users', '/api/groups', '/api/object-permissions', '/api/admin/smtp', '/api/admin/object-types', '/api/audit-logs', '/api/custom-fields']) {
       ;(await client.get(url).loginAs(user)).assertStatus(403)
     }
     ;(await client.post('/api/object-permissions').loginAs(user).withCsrfToken().json({ name: 'x', object_types: ['ip_address'], actions: ['add'] })).assertStatus(403)
-    ;(await client.post('/api/subnets').loginAs(user).withCsrfToken().json({ site_id: 1, cidr: '198.51.100.0/24' })).assertStatus(403)
-    ;(await client.delete('/api/devices/1').loginAs(user).withCsrfToken()).assertStatus(403)
   })
 
   test('journal d\'audit : super-utilisateurs seulement', async ({ client }) => {
@@ -319,7 +350,7 @@ test.group('rbac', (group) => {
     const types = (await client.get('/api/admin/object-types').loginAs(admin)).body()
     assert.isTrue(types.types.some((t: any) => t.key === 'subnet' && t.actions.includes('scan')))
     assert.isFalse(types.types.some((t: any) => ['user', 'group', 'object_permission', 'vlan', 'site', 'custom_field'].includes(t.key)))
-    assert.deepEqual(types.types.find((t: any) => t.key === 'subnet').actions, ['change', 'delete', 'scan', 'split'])
+    assert.deepEqual(types.types.find((t: any) => t.key === 'subnet').actions, ['add', 'change', 'delete', 'scan', 'split'])
     assert.isTrue(types.baseline.some((t: any) => t.key === 'site'))
 
     ;(await post({ name: 'x', object_types: ['inconnu'], actions: ['add'] })).assertStatus(422)
