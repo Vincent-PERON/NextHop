@@ -47,12 +47,12 @@ onBeforeUnmount(() => document.removeEventListener('click', onDoc))
       <ChevronDown :size="16" class="pointer-events-none absolute right-3 top-3 text-slate-500" />
     </div>
 
-    <div v-if="open" class="absolute left-0 right-0 z-30 mt-1 rounded-lg border border-slate-200 bg-white shadow-lg">
+    <div v-if="open" class="absolute left-0 right-0 z-30 mt-1 rounded-lg border border-slate-200 bg-surface shadow-lg">
       <div class="border-b border-slate-100 p-2"><input v-model="filter" class="input py-1.5" placeholder="Filtrer…" aria-label="Filtrer les options" autofocus /></div>
       <ul :id="id ? id + '-list' : undefined" class="max-h-56 overflow-y-auto py-1" role="listbox" aria-multiselectable="true">
         <li v-for="o in shown" :key="o.value" role="option" :aria-selected="isOn(o.value)">
           <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50" @click="toggle(o.value)">
-            <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded border" :class="isOn(o.value) ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300'"><Check v-if="isOn(o.value)" :size="12" /></span>
+            <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded border" :class="isOn(o.value) ? 'border-slate-900 bg-slate-900 text-paper' : 'border-slate-300'"><Check v-if="isOn(o.value)" :size="12" /></span>
             {{ o.label }}
           </button>
         </li>

@@ -1,38 +1,134 @@
-@import '@fontsource-variable/nunito-sans';
+@import '@fontsource-variable/sora';
+@import '@fontsource-variable/jetbrains-mono';
 @import 'tailwindcss';
 
-/* Thème inspiré de Volt : fond #f5f8fb, texte #4a5073, sidebar #262b40, accent cyan #61dafb, rayons de 8 px */
+/* Thèmes NextHop — clair (crème, encre graphite) et sombre (graphite, crème), vert « signal » dans les deux.
+   Les échelles slate / brand / vert / rouge… gardent leurs noms : toutes les classes existantes suivent le thème actif.
+   Le thème se choisit par l'attribut data-theme="light|dark" de <html> (posé par /theme-init.js puis useTheme). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 @theme {
-  --font-sans: 'Nunito Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Sora Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-slate-50: #f5f8fb;
-  --color-slate-100: #edf1f7;
-  --color-slate-200: #e3e8f0;
-  --color-slate-300: #d1d7e0;
-  --color-slate-400: #9aa6c0;
-  --color-slate-500: #66799e;
-  --color-slate-600: #4a5073;
-  --color-slate-700: #3a4160;
-  --color-slate-800: #2e3650;
-  --color-slate-900: #262b40;
+  /* --- THÈME CLAIR (par défaut) --- */
+  --color-page: #ece9e2; /* fond de page (beige du visuel) */
+  --color-surface: #faf9f5; /* cartes, champs, menus (crème du visuel) */
 
-  --color-brand-50: #e9f9fe;
-  --color-brand-100: #c9f1fd;
-  --color-brand-500: #61dafb;
-  --color-brand-600: #2e3650;
-  --color-brand-700: #262b40;
+  /* neutres chauds : 50 = léger voile sur les surfaces (en-têtes, survols) → 900 = encre */
+  --color-slate-50: #f3f1ec;
+  --color-slate-100: #eae7e0;
+  --color-slate-200: #ddd9d0;
+  --color-slate-300: #c8c3b8;
+  --color-slate-400: #8a8780;
+  --color-slate-500: #6b6d72;
+  --color-slate-600: #4a4d54;
+  --color-slate-700: #34373d;
+  --color-slate-800: #26282c;
+  --color-slate-900: #1e1f22;
 
-  --color-nav: #262b40;
-  --color-nav-active: #2e3650;
-  --color-nav-border: #4c5680;
+  /* vert « signal » : 500 = couleur du logo ; 600 / 700 = texte et liens sur fond clair */
+  --color-brand-50: #e9f3ee;
+  --color-brand-100: #cfe6db;
+  --color-brand-300: #8cc4ab;
+  --color-brand-400: #56a687;
+  --color-brand-500: #3d8b6d;
+  --color-brand-600: #2e7b60;
+  --color-brand-700: #25644d;
+
+  /* boutons d'action (fond, survol, texte) */
+  --color-accent: #2e7b60;
+  --color-accent-hover: #25644d;
+  --color-on-accent: #ffffff;
+
+  /* texte posé sur un fond « encre » (bouton principal, avatar) */
+  --color-paper: #f5f3ee;
+
+  /* barre latérale */
+  --color-nav: #faf9f5;
+  --color-nav-fg: #26282c;
+  --color-nav-active: #eeece5;
+  --color-nav-border: #ddd9d0;
+}
+
+/* --- THÈME SOMBRE : mêmes noms, valeurs inversées (la lisibilité est vérifiée sur les surfaces #1e1f22 / #16171a) --- */
+:root {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-page: #16171a;
+  --color-surface: #1e1f22; /* graphite du visuel */
+
+  --color-slate-50: #26282c;
+  --color-slate-100: #2d2f34;
+  --color-slate-200: #383b41;
+  --color-slate-300: #4a4d54;
+  --color-slate-400: #82858c;
+  --color-slate-500: #9b9ea5;
+  --color-slate-600: #b9bbc0;
+  --color-slate-700: #d2d1cd;
+  --color-slate-800: #e5e2db;
+  --color-slate-900: #f3efe6; /* crème du visuel */
+
+  --color-brand-50: #16302a;
+  --color-brand-100: #1c3d34;
+  --color-brand-300: #8fd8bd;
+  --color-brand-400: #63bc9c;
+  --color-brand-500: #3f9e7f;
+  --color-brand-600: #6fc9a9;
+  --color-brand-700: #8dd8bc;
+
+  --color-accent: #4bb08f;
+  --color-accent-hover: #63bc9c;
+  --color-on-accent: #0f1a16;
+
+  --color-paper: #16171a;
+
+  --color-nav: #1e1f22;
+  --color-nav-fg: #f3efe6;
+  --color-nav-active: #2a2c30;
+  --color-nav-border: #3a3d43;
+
+  /* pastilles d'état : fonds sombres teintés, textes clairs */
+  --color-green-50: #14261d;
+  --color-green-100: #183226;
+  --color-green-300: #2f7a58;
+  --color-green-600: #56c98f;
+  --color-green-700: #73d6a4;
+  --color-green-800: #92e0b8;
+
+  --color-red-50: #2a1717;
+  --color-red-100: #3a1c1c;
+  --color-red-200: #5a2a2a;
+  --color-red-300: #7a3535;
+  --color-red-600: #f28b8b;
+  --color-red-700: #f6a3a3;
+  --color-red-800: #f9baba;
+
+  --color-amber-50: #2a2212;
+  --color-amber-100: #382c12;
+  --color-amber-800: #f3c979;
+
+  --color-sky-50: #12232d;
+  --color-sky-100: #16303d;
+  --color-sky-200: #24485a;
+  --color-sky-800: #8fd0f0;
+  --color-sky-900: #b5e2f7;
+
+  --color-yellow-100: #3a3312;
 }
 
 @layer base {
   body {
-    @apply bg-slate-50 font-sans text-base text-slate-600 antialiased;
+    @apply bg-page font-sans text-base text-slate-600 antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply text-slate-900;
+    @apply tracking-tight text-slate-900;
+  }
+  ::selection {
+    @apply bg-brand-100 text-slate-900;
   }
 }
 
@@ -41,19 +137,19 @@
 }
 
 @utility btn-primary {
-  @apply btn border-slate-900 bg-slate-900 text-white hover:bg-slate-800;
+  @apply btn border-slate-900 bg-slate-900 text-paper hover:bg-slate-800;
 }
 
 @utility btn-secondary {
-  @apply btn border-brand-500 bg-brand-500 text-slate-900 hover:bg-[#4fcdf0];
+  @apply btn border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover;
 }
 
 @utility btn-default {
-  @apply btn border-slate-300 bg-white text-slate-800 hover:bg-slate-50;
+  @apply btn border-slate-300 bg-surface text-slate-800 hover:bg-slate-50;
 }
 
 @utility btn-danger {
-  @apply btn border-red-300 bg-white text-red-700 hover:bg-red-50;
+  @apply btn border-red-300 bg-surface text-red-700 hover:bg-red-50;
 }
 
 @utility btn-sm {
@@ -61,7 +157,7 @@
 }
 
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[0.95rem] text-slate-800 placeholder:text-slate-500 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:bg-slate-100;
+  @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-[0.95rem] text-slate-800 placeholder:text-slate-500 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:bg-slate-100;
 }
 
 @utility label {
@@ -69,7 +165,7 @@
 }
 
 @utility card {
-  @apply rounded-lg border border-slate-800/10 bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)];
+  @apply rounded-lg border border-slate-800/10 bg-surface shadow-[0_2px_18px_rgba(0,0,0,0.03)];
 }
 
 @utility th {

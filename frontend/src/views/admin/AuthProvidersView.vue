@@ -34,7 +34,7 @@ const fieldsByType: Record<Type, Field[]> = {
     { key: 'base_dn', label: 'DN de base des utilisateurs', required: true, placeholder: 'ou=personnes,dc=exemple,dc=fr' },
     { key: 'login_attribute', label: "Attribut d'identifiant", required: true, placeholder: 'uid', help: 'uid (OpenLDAP) ou sAMAccountName (Active Directory).' },
     { key: 'extra_filter', label: 'Filtre complémentaire (facultatif)', placeholder: '(memberOf=CN=ipam,OU=Groupes,DC=exemple,DC=fr)', help: 'Restreint qui peut se connecter, par exemple aux membres d’un groupe.' },
-    { key: 'email_attribute', label: "Attribut de l'e-mail", required: true, placeholder: 'mail', help: "L'adresse e-mail identifie le compte IPAM : sans elle, la connexion est refusée." },
+    { key: 'email_attribute', label: "Attribut de l'e-mail", required: true, placeholder: 'mail', help: "L'adresse e-mail identifie le compte NextHop : sans elle, la connexion est refusée." },
     { key: 'first_name_attribute', label: 'Attribut du prénom', required: true, placeholder: 'givenName' },
     { key: 'last_name_attribute', label: 'Attribut du nom', required: true, placeholder: 'sn' },
     { key: 'ca_certificate', label: "Autorité de certification (PEM, facultatif)", kind: 'textarea', help: "Pour un annuaire dont le certificat est signé par une autorité privée. Remplace la liste d'autorités par défaut." },
@@ -42,12 +42,12 @@ const fieldsByType: Record<Type, Field[]> = {
   microsoft: [
     { key: 'tenant_id', label: 'ID du locataire (tenant)', required: true, placeholder: '00000000-0000-0000-0000-000000000000', help: "Seuls les comptes de ce locataire peuvent se connecter. « common » / « organizations » sont refusés." },
     { key: 'client_id', label: "ID de l'application (client)", required: true, placeholder: '00000000-0000-0000-0000-000000000000' },
-    { key: 'public_url', label: "URL publique de l'application", required: true, placeholder: 'https://ipam.exemple.fr', help: "Adresse par laquelle les utilisateurs accèdent à IPAM (https ; http n'est toléré que pour localhost)." },
+    { key: 'public_url', label: "URL publique de l'application", required: true, placeholder: 'https://ipam.exemple.fr', help: "Adresse par laquelle les utilisateurs accèdent à NextHop (https ; http n'est toléré que pour localhost)." },
   ],
   google: [
     { key: 'client_id', label: 'ID client OAuth', required: true, placeholder: '123456-abc.apps.googleusercontent.com' },
     { key: 'hosted_domain', label: 'Domaine Google Workspace', required: true, placeholder: 'exemple.fr', help: 'Seuls les comptes de ce domaine (et avec e-mail vérifié) peuvent se connecter ; les comptes Gmail personnels sont refusés.' },
-    { key: 'public_url', label: "URL publique de l'application", required: true, placeholder: 'https://ipam.exemple.fr', help: "Adresse par laquelle les utilisateurs accèdent à IPAM (https ; http n'est toléré que pour localhost)." },
+    { key: 'public_url', label: "URL publique de l'application", required: true, placeholder: 'https://ipam.exemple.fr', help: "Adresse par laquelle les utilisateurs accèdent à NextHop (https ; http n'est toléré que pour localhost)." },
   ],
 }
 
@@ -188,7 +188,7 @@ async function copy(text: string) {
       <label class="flex items-start gap-3">
         <input v-model="p.auto_create" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300" />
         <span><span class="font-medium text-slate-800">Créer automatiquement les comptes à la première connexion</span><br />
-          <span class="text-sm text-slate-500">Désactivé (recommandé) : seuls les utilisateurs déjà créés dans IPAM avec la même adresse e-mail peuvent se connecter. Activé : toute personne autorisée par le fournisseur obtient un compte en lecture seule.</span></span>
+          <span class="text-sm text-slate-500">Désactivé (recommandé) : seuls les utilisateurs déjà créés dans NextHop avec la même adresse e-mail peuvent se connecter. Activé : toute personne autorisée par le fournisseur obtient un compte en lecture seule.</span></span>
       </label>
     </FormRow>
     <FormRow label="Groupe par défaut" for-id="pv-group" help="Groupe ajouté aux comptes créés automatiquement (pour leur donner des autorisations).">

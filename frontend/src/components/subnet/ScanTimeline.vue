@@ -43,7 +43,7 @@ const remaining = computed<number | null>(() => {
             :class="[
               failed && i === Math.min(stepIndex, 3) ? 'border-red-500 bg-red-500 text-white'
                 : i < stepIndex ? 'border-green-500 bg-green-500 text-white'
-                : i === stepIndex ? 'border-brand-500 bg-white text-brand-600' : 'border-slate-300 bg-white text-slate-400',
+                : i === stepIndex ? 'border-brand-500 bg-surface text-brand-600' : 'border-slate-300 bg-surface text-slate-400',
             ]"
           >
             <X v-if="failed && i === Math.min(stepIndex, 3)" :size="14" />

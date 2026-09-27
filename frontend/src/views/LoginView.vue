@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Building2, Globe, Network, ShieldCheck } from 'lucide-vue-next'
+import { Building2, Globe, ShieldCheck } from 'lucide-vue-next'
+import AppLogo from '@/components/AppLogo.vue'
 import { useAuth } from '@/stores/auth'
 import { api, ApiError } from '@/api/client'
 
@@ -25,7 +26,7 @@ const ssoErrors: Record<string, string> = {
   failed: 'La connexion a échoué. Réessayez ; si le problème persiste, contactez un administrateur.',
   disabled: "Ce mode de connexion n'est pas activé.",
   unavailable: "Le fournisseur d'identité est momentanément injoignable.",
-  not_provisioned: 'Aucun compte IPAM ne correspond à votre identité. Contactez un administrateur.',
+  not_provisioned: 'Aucun compte NextHop ne correspond à votre identité. Contactez un administrateur.',
 }
 
 watch(
@@ -65,24 +66,24 @@ function switchMode(m: 'local' | 'ldap') {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+  <div class="flex min-h-screen items-center justify-center bg-page p-4">
     <div class="w-full max-w-md">
-      <div class="mb-6 flex items-center justify-center gap-3">
-        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-brand-500"><Network :size="24" /></span>
-        <span class="text-2xl font-bold text-slate-900">IPAM</span>
+      <div class="mb-8 flex flex-col items-center gap-2">
+        <AppLogo :size="44" />
+        <p class="font-mono text-xs text-slate-500">IPAM · DCIM · for network admins</p>
       </div>
       <form class="card p-8" @submit.prevent="submit">
-        <h1 class="mb-6 text-center text-2xl font-bold">Connexion à IPAM</h1>
+        <h1 class="mb-6 text-center text-2xl font-bold">Connexion à NextHop</h1>
         <p v-if="error" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
         <template v-if="mode === 'local'">
           <label class="label" for="email">Adresse e-mail</label>
-          <input id="email" v-model="email" type="email" class="input mb-4" placeholder="nom@societe.fr" autocomplete="username" required autofocus />
+          <input id="email" v-model="email" type="email" class="input mb-4" placeholder="nom@societe.fr" autocomplete="username" required />
         </template>
         <template v-else>
           <p class="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Connexion avec votre compte <b>{{ ldap?.label }}</b>.</p>
           <label class="label" for="username">Identifiant</label>
-          <input id="username" v-model="email" type="text" class="input mb-4" autocomplete="username" maxlength="256" required autofocus />
+          <input id="username" v-model="email" type="text" class="input mb-4" autocomplete="username" maxlength="256" required />
         </template>
         <label class="label" for="password">Mot de passe</label>
         <input id="password" v-model="password" type="password" class="input mb-6" placeholder="Mot de passe" autocomplete="current-password" required />

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, LogOut, Menu, Network, Search, Settings, UserRound, X } from 'lucide-vue-next'
+import { ArrowLeft, Bell, ChevronDown, ChevronRight, LogOut, Menu, Search, Settings, UserRound, X } from 'lucide-vue-next'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import ToastHost from '@/components/ToastHost.vue'
+import AppLogo from '@/components/AppLogo.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { adminHome, adminNav, appNav, visibleNav, type NavItem } from '@/navigation'
 
 const auth = useAuth()
@@ -64,17 +66,16 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
     <div v-if="sidebarOpen" class="fixed inset-0 z-40 bg-black/40 md:hidden" @click="sidebarOpen = false" />
 
     <aside
-      class="fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col bg-nav text-white transition-transform md:translate-x-0"
+      class="fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col border-r border-nav-border bg-nav text-nav-fg transition-transform md:translate-x-0"
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
       aria-label="Navigation principale"
     >
       <div class="flex items-center gap-3 px-5 py-5">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500 text-slate-900"><Network :size="20" /></span>
-        <div class="leading-tight">
-          <div class="text-lg font-bold">IPAM</div>
-          <div v-if="isAdmin" class="text-xs font-semibold text-brand-500">Administration</div>
-        </div>
-        <button class="ml-auto text-slate-300 md:hidden" aria-label="Fermer le menu" @click="sidebarOpen = false"><X :size="20" /></button>
+        <RouterLink to="/" class="leading-tight" aria-label="NextHop, accueil">
+          <AppLogo :size="30" />
+          <div v-if="isAdmin" class="mt-1.5 font-mono text-xs font-medium text-brand-600">admin</div>
+        </RouterLink>
+        <button class="ml-auto text-nav-fg/70 md:hidden" aria-label="Fermer le menu" @click="sidebarOpen = false"><X :size="20" /></button>
       </div>
 
       <nav class="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
@@ -84,8 +85,8 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
             <RouterLink
               v-if="!i.children"
               :to="i.to!"
-              class="mb-1 flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-[0.95rem] text-white/90 transition-colors hover:bg-nav-active"
-              :class="{ 'border-nav-border! bg-nav-active! font-semibold text-white': isActive(i.to!) }"
+              class="mb-1 flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-[0.95rem] text-nav-fg/90 transition-colors hover:bg-nav-active"
+              :class="{ 'border-nav-border! bg-nav-active! font-semibold text-nav-fg': isActive(i.to!) }"
             >
               <component :is="i.icon" :size="18" /> {{ i.label }}
             </RouterLink>
@@ -93,8 +94,8 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
             <div v-else class="mb-1">
               <button
                 type="button"
-                class="flex w-full items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left text-[0.95rem] text-white/90 transition-colors hover:bg-nav-active"
-                :class="{ 'font-semibold text-white': groupActive(i) }"
+                class="flex w-full items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left text-[0.95rem] text-nav-fg/90 transition-colors hover:bg-nav-active"
+                :class="{ 'font-semibold text-nav-fg': groupActive(i) }"
                 :aria-expanded="groupOpen(i)"
                 :aria-controls="'submenu-' + i.label"
                 @click="toggleGroup(i)"
@@ -107,8 +108,8 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
                   v-for="c in i.children"
                   :key="c.to"
                   :to="c.to"
-                  class="flex items-center gap-3 rounded-lg border border-transparent py-2 pl-10 pr-3 text-[0.9rem] text-white/80 transition-colors hover:bg-nav-active"
-                  :class="{ 'border-nav-border! bg-nav-active! font-semibold text-white': isActive(c.to) }"
+                  class="flex items-center gap-3 rounded-lg border border-transparent py-2 pl-10 pr-3 text-[0.9rem] text-nav-fg/80 transition-colors hover:bg-nav-active"
+                  :class="{ 'border-nav-border! bg-nav-active! font-semibold text-nav-fg': isActive(c.to) }"
                 >
                   {{ c.label }}
                 </RouterLink>
@@ -131,7 +132,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
         <div v-if="!isAdmin" class="relative w-full max-w-md">
           <Search :size="16" class="pointer-events-none absolute left-3.5 top-3 text-slate-500" />
           <input v-model="q" type="search" placeholder="Rechercher IP, sous-réseau, hôte, MAC, rack…" aria-label="Recherche globale" class="input pl-10" />
-          <div v-if="results" class="absolute left-0 right-0 top-12 z-30 max-h-96 overflow-y-auto rounded-lg border border-slate-200 bg-white text-sm text-slate-700 shadow-lg">
+          <div v-if="results" class="absolute left-0 right-0 top-12 z-30 max-h-96 overflow-y-auto rounded-lg border border-slate-200 bg-surface text-sm text-slate-700 shadow-lg">
             <p v-if="!hasResults" class="px-4 py-3 text-slate-500">Aucun résultat.</p>
             <template v-for="(label, key) in { sites: 'Sites', subnets: 'Sous-réseaux', ips: 'Adresses IP', racks: 'Racks', devices: 'Équipements' }" :key="key">
               <template v-if="results[key]?.length">
@@ -147,15 +148,16 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
         </div>
 
         <div class="ml-auto flex items-center gap-2">
-          <RouterLink v-if="auth.isSuperuser" to="/admin/audit" class="relative rounded-full p-2 text-slate-700 hover:bg-white" title="Journal d'audit" aria-label="Journal d'audit"><Bell :size="20" /></RouterLink>
+          <ThemeToggle />
+          <RouterLink v-if="auth.isSuperuser" to="/admin/audit" class="relative rounded-full p-2 text-slate-700 hover:bg-surface" title="Journal d'audit" aria-label="Journal d'audit"><Bell :size="20" /></RouterLink>
 
           <div ref="menuRoot" class="relative">
-            <button class="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-white" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
-              <span class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">{{ initials }}</span>
+            <button class="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+              <span class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 font-mono text-xs font-semibold text-paper">{{ initials }}</span>
               <span class="hidden text-sm font-semibold text-slate-900 sm:inline">{{ displayName }}</span>
               <ChevronDown :size="14" class="text-slate-500" />
             </button>
-            <div v-if="menuOpen" class="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg" role="menu">
+            <div v-if="menuOpen" class="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-surface py-1 shadow-lg" role="menu">
               <p class="truncate px-4 py-2 text-xs text-slate-500">{{ auth.user?.email }}</p>
               <RouterLink to="/account" class="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" role="menuitem" @click="menuOpen = false"><UserRound :size="16" /> Mon compte</RouterLink>
               <button class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50" role="menuitem" @click="auth.logout()"><LogOut :size="16" /> Déconnexion</button>

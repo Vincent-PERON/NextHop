@@ -40,7 +40,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+  <div class="flex min-h-screen items-center justify-center bg-page p-4">
     <form class="card w-full max-w-md p-8" @submit.prevent="submit">
       <h1 class="mb-1 text-2xl font-bold text-slate-900">Première connexion</h1>
       <p class="mb-4 text-sm text-slate-500">

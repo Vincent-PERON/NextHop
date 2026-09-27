@@ -114,7 +114,7 @@ async function sendTest() {
         <h2 class="text-xl font-bold">Serveur SMTP</h2>
         <label class="flex cursor-pointer items-center gap-3 text-sm font-semibold text-slate-700">
           <button type="button" role="switch" :aria-checked="form.enabled" aria-label="Activer l'envoi d'e-mails" class="relative h-6 w-11 rounded-full transition-colors" :class="form.enabled ? 'bg-slate-900' : 'bg-slate-300'" @click="form.enabled = !form.enabled">
-            <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform" :class="form.enabled ? 'translate-x-5' : ''" />
+            <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-surface transition-transform" :class="form.enabled ? 'translate-x-5' : ''" />
           </button>
           {{ form.enabled ? 'Envoi activé' : 'Envoi désactivé' }}
         </label>
@@ -163,7 +163,7 @@ async function sendTest() {
         </div>
         <div>
           <label class="label" for="from_name">Nom d'expéditeur</label>
-          <input id="from_name" v-model="form.from_name" class="input" placeholder="IPAM" maxlength="100" />
+          <input id="from_name" v-model="form.from_name" class="input" placeholder="NextHop" maxlength="100" />
         </div>
       </div>
       <p v-if="authWithoutTls" class="mt-3 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">

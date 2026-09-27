@@ -35,8 +35,8 @@ function remove() {
       </select>
     </div>
     <div class="flex gap-2 md:flex-col md:justify-center md:pt-24">
-      <button type="button" class="btn-sm inline-flex items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 font-semibold text-white hover:bg-green-700 disabled:opacity-50" :disabled="!leftPick.length" @click="add"><ArrowRight :size="14" /> Ajouter</button>
-      <button type="button" class="btn-sm inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50" :disabled="!rightPick.length" @click="remove"><ArrowLeft :size="14" /> Supprimer</button>
+      <button type="button" class="btn-secondary btn-sm justify-center disabled:opacity-50" :disabled="!leftPick.length" @click="add"><ArrowRight :size="14" /> Ajouter</button>
+      <button type="button" class="btn-danger btn-sm justify-center" :disabled="!rightPick.length" @click="remove"><ArrowLeft :size="14" /> Supprimer</button>
     </div>
     <div>
       <p class="mb-1 text-center font-medium text-slate-700">Sélectionné</p>

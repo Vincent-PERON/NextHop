@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Interface Vue : compilation, puis image Caddy (HTTPS automatique) qui sert les fichiers statiques et relaie /api vers l'API.
+# NextHop — interface Vue : compilation, puis image Caddy (HTTPS automatique) qui sert les fichiers statiques et relaie /api vers l'API.
 ARG NODE_IMAGE=node:24-bookworm-slim
 ARG CADDY_IMAGE=caddy:2.10-alpine
 

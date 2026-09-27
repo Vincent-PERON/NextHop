@@ -27,7 +27,7 @@ const colors: Record<string, string> = { active: 'bg-green-500', reserved: 'bg-a
     <p v-if="data?.too_large" class="text-sm text-slate-500">La carte n'est disponible que pour les sous-réseaux IPv4 de 4096 adresses ou moins.</p>
     <template v-else-if="data">
       <div class="mb-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
-        <span class="flex items-center gap-1"><i class="inline-block h-3 w-3 rounded-sm border border-slate-300 bg-white" /> Libre (clic = ajouter)</span>
+        <span class="flex items-center gap-1"><i class="inline-block h-3 w-3 rounded-sm border border-slate-300 bg-surface" /> Libre (clic = ajouter)</span>
         <span v-for="(c, k) in colors" :key="k" class="flex items-center gap-1"><i class="inline-block h-3 w-3 rounded-sm" :class="c" /> {{ { active: 'Actif', reserved: 'Réservé', offline: 'Hors ligne', dhcp: 'DHCP' }[k] }}</span>
       </div>
       <div class="flex flex-wrap gap-1">
@@ -39,7 +39,7 @@ const colors: Record<string, string> = { active: 'bg-green-500', reserved: 'bg-a
             :title="`${ipAt(i - 1)} — ${byOffset.get(i - 1).hostname ?? ''}`"
             :aria-label="ipAt(i - 1)"
           >{{ (i - 1 + first![3]) % 256 }}</button>
-          <button v-else class="h-6 w-8 rounded-sm border border-slate-300 bg-white text-[10px] text-slate-500 hover:bg-brand-50" :title="ipAt(i - 1)" :aria-label="`Libre ${ipAt(i - 1)}`" @click="emit('pickFree', ipAt(i - 1))">{{ (i - 1 + first![3]) % 256 }}</button>
+          <button v-else class="h-6 w-8 rounded-sm border border-slate-300 bg-surface text-[10px] text-slate-500 hover:bg-brand-50" :title="ipAt(i - 1)" :aria-label="`Libre ${ipAt(i - 1)}`" @click="emit('pickFree', ipAt(i - 1))">{{ (i - 1 + first![3]) % 256 }}</button>
         </template>
       </div>
     </template>

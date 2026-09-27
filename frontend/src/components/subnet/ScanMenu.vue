@@ -39,7 +39,7 @@ void props
     <button class="btn-default" aria-haspopup="menu" :aria-expanded="open" title="Scans" @click="open = !open">
       <Settings :size="16" :class="busy ? 'animate-spin' : ''" /><span class="sr-only">Scans</span>
     </button>
-    <div v-if="open" class="absolute right-0 z-30 mt-1 w-80 rounded-md border border-slate-200 bg-white py-1 shadow-lg" role="menu">
+    <div v-if="open" class="absolute right-0 z-30 mt-1 w-80 rounded-md border border-slate-200 bg-surface py-1 shadow-lg" role="menu">
       <p v-if="ipv6" class="px-3 py-2 text-sm text-slate-500">Les scans ne sont pas disponibles pour les sous-réseaux IPv6.</p>
       <template v-else>
         <button class="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-50" role="menuitem" :disabled="busy" @click="pick('status')">

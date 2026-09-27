@@ -174,7 +174,7 @@ async function remove() {
 
     <div v-if="splitting" class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-24" role="dialog" aria-modal="true" @keydown.esc="splitting = false">
       <div class="w-full max-w-xl">
-        <div class="mb-2 flex justify-end"><button class="rounded bg-white p-1 text-slate-500 hover:text-slate-800" aria-label="Fermer" @click="splitting = false"><X :size="18" /></button></div>
+        <div class="mb-2 flex justify-end"><button class="rounded bg-surface p-1 text-slate-500 hover:text-slate-800" aria-label="Fermer" @click="splitting = false"><X :size="18" /></button></div>
         <SubnetSplit :subnet="subnet" />
       </div>
     </div>
