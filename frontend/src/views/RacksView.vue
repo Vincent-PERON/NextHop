@@ -139,7 +139,7 @@ async function remove(row: any) {
 
 <template>
   <PageHeader title="Baies" subtitle="Baies et châssis regroupés par site, avec vue élévation (inspiré de NetBox)">
-    <button v-if="auth.can('add', 'rack')" class="btn-primary" @click="editing = { row: null }"><Plus :size="14" /> Ajouter une baie</button>
+    <button v-if="auth.can('add', 'rack')" class="btn-add" @click="editing = { row: null }"><Plus :size="14" /> Ajouter une baie</button>
   </PageHeader>
 
   <div class="card">
