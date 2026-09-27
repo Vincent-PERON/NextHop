@@ -52,6 +52,7 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
   { key: 'ip_address', label: 'Adresse IP', group: 'IPAM', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'subnet_id', 'state', 'device_id'] },
   { key: 'vlan', label: 'VLAN', group: 'IPAM', baseline: true, constraintFields: ['id', 'vid'] },
   { key: 'custom_field', label: 'Champ personnalisé', group: 'IPAM', constraintFields: ['id'] },
+  { key: 'pabx_circuit', label: 'Circuit PABX', group: 'IPAM', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id'] },
 
   { key: 'rack', label: 'Baie', group: 'Baies', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id', 'status', 'role_id'] },
   { key: 'rack_reservation', label: "Réservation d'unités", group: 'Baies', baseline: true, grantable: ['add', 'delete'], constraintFields: ['id', 'rack_id'] },

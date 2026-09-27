@@ -41,6 +41,7 @@ test.group('rbac', (group) => {
     '/api/ip-addresses', '/api/ip-addresses/:id', '/api/vlans', '/api/vlans/:id', '/api/racks', '/api/racks/:id',
     '/api/rack-roles', '/api/rack-roles/:id', '/api/device-roles', '/api/device-roles/:id', '/api/device-types', '/api/device-types/:id',
     '/api/manufacturers', '/api/manufacturers/:id', '/api/custom-fields/definitions', '/api/racks/:id/elevation', '/api/racks/:id/reservations',
+    '/api/pabx-circuits', '/api/pabx-circuits/:id',
     '/api/subnets/:id/free', '/api/subnets/:id/map', '/api/subnets/:id/changelog', '/api/subnets/:id/scans', '/api/scans/:id',
   ])
 

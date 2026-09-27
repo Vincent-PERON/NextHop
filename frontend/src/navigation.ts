@@ -1,4 +1,4 @@
-import { Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, LayoutDashboard } from 'lucide-vue-next'
+import { Boxes, Cable, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, LayoutDashboard } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -12,6 +12,7 @@ export const appNav: NavSection[] = [
   ] },
   { title: 'IPAM', items: [
     { to: '/subnets', label: 'Sous-réseaux', icon: Network, perms: [['view', 'subnet']] },
+    { to: '/pabx-circuits', label: 'Circuit PABX', icon: Cable, perms: [['view', 'pabx_circuit']] },
   ] },
   { title: 'Baies', items: [
     { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },

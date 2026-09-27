@@ -48,7 +48,7 @@ test.group('recherche globale', (group) => {
     assert.deepEqual(body.ips.map((i: any) => i.ip), ['192.168.1.1', '192.168.1.1'])
     assert.equal(body.subnets[0].site_name, 'Servers')
     assert.equal(body.ips[0].subnet_cidr, '192.168.1.0/24')
-    assert.deepEqual(body.available, ['subnets', 'ips', 'vlans', 'sites', 'racks', 'devices'])
+    assert.deepEqual(body.available, ['subnets', 'ips', 'vlans', 'sites', 'racks', 'devices', 'circuits'])
     assert.isFalse(body.truncated.ips)
   })
 
@@ -139,5 +139,24 @@ test.group('recherche globale', (group) => {
 
   test('recherche : authentification obligatoire', async ({ client }) => {
     ;(await client.get('/api/search').qs({ q: 'test' })).assertStatus(401)
+  })
+
+  test('circuits PABX : le port du PABX retrouve le circuit', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    const port = `2/1/${uniq()}` // suffixe unique : ne doit pas se confondre avec des circuits déjà existants
+    const name = `Bureau ${uniq()}`
+    const circuit = await db.table('pabx_circuits').insert({ name, pabx_port: port, created_at: new Date() })
+    const hopPort = uniq()
+    await db.table('pabx_circuit_hops').insert([
+      { circuit_id: circuit[0], position: 1, rack_label: 'A', port: hopPort, created_at: new Date() },
+      { circuit_id: circuit[0], position: 2, rack_label: 'E', port: '18', created_at: new Date() },
+    ])
+
+    const body = (await search(client, admin, { q: port })).body()
+    assert.deepEqual(body.circuits.map((c: any) => [c.name, c.pabx_port, c.chain]), [[name, port, `A/${hopPort} → E/18`]])
+
+    // Retrouvable aussi par la baie/port d'une rocade, pas seulement par le port PABX.
+    const byHop = (await search(client, admin, { q: hopPort })).body()
+    assert.include(byHop.circuits.map((c: any) => c.name), name)
   })
 })
