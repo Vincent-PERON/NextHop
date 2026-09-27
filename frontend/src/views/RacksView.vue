@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { ChevronRight, FolderTree, MapPin, Pencil, Plus, Search, Trash2 } from 'lucide-vue-next'
+import { api, ApiError, listAll } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
-import CrudTable from '@/components/CrudTable.vue'
 import UsageBar from '@/components/UsageBar.vue'
-import type { Field } from '@/components/FormModal.vue'
+import FormModal, { type Field } from '@/components/FormModal.vue'
 import { rackStatusLabels } from '@/composables/useIp'
+import { confirmDialog, toast } from '@/composables/useUi'
+import { useAuth } from '@/stores/auth'
 
 const status = Object.entries(rackStatusLabels).map(([value, label]) => ({ value, label }))
 const fields: Field[] = [
@@ -31,21 +35,156 @@ const fields: Field[] = [
   { key: 'mounting_depth', label: 'Profondeur de montage (mm)', type: 'number', min: 1 },
   { key: 'comments', label: 'Commentaires', type: 'textarea', maxlength: 5000 },
 ]
-const columns = [
-  { key: 'name', label: 'Nom' },
-  { key: 'site', label: 'Site', render: (r: any) => r.site?.name ?? '' },
-  { key: 'status', label: 'Statut', render: (r: any) => rackStatusLabels[r.status] },
-  { key: 'role', label: 'Rôle', render: (r: any) => r.role?.name ?? '—' },
-  { key: 'u_height', label: 'Hauteur', render: (r: any) => `${r.u_height} U` },
-  { key: 'usage', label: 'Occupation' },
-]
+
+const auth = useAuth()
+const groups = ref<any[]>([])
+const sites = ref<any[]>([])
+const racks = ref<any[]>([])
+const roles = ref<any[]>([])
+const error = ref('')
+const q = ref('')
+const statusFilter = ref<string | undefined>()
+const roleFilter = ref<number | undefined>()
+const collapsed = ref(new Set<string>())
+const editing = ref<null | { row: any | null; defaults?: Record<string, any> }>(null)
+
+async function load() {
+  error.value = ''
+  try {
+    ;[groups.value, sites.value, racks.value] = await Promise.all([listAll('site-groups'), listAll('sites'), listAll('racks')])
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : 'Chargement impossible.'
+  }
+}
+onMounted(async () => {
+  load()
+  try {
+    roles.value = await listAll('rack-roles')
+  } catch {
+    roles.value = [] // pas le droit de lister les rôles : le filtre reste vide
+  }
+})
+
+const filtering = computed(() => !!(q.value.trim() || statusFilter.value || roleFilter.value))
+const matches = (r: any) => {
+  const term = q.value.trim().toLowerCase()
+  return (!term || String(r.name).toLowerCase().includes(term)) && (!statusFilter.value || r.status === statusFilter.value) && (!roleFilter.value || r.role_id === roleFilter.value)
+}
+
+// Arbre : groupe de sites › site › racks (comme la page Sites & groupes de l'administration)
+interface Node { key: string; type: 'group' | 'site' | 'rack'; depth: number; row: any; count?: number }
+const nodes = computed<Node[]>(() => {
+  const bySite = new Map<number, any[]>()
+  for (const r of racks.value.filter(matches).sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr', { numeric: true }))) {
+    if (!bySite.has(r.site_id)) bySite.set(r.site_id, [])
+    bySite.get(r.site_id)!.push(r)
+  }
+  const siteNodes = (s: any, depth: number): Node[] => {
+    const list = bySite.get(s.id) ?? []
+    if (filtering.value && !list.length) return []
+    const out: Node[] = [{ key: 'site' + s.id, type: 'site', depth, row: s, count: list.length }]
+    if (!collapsed.value.has('site' + s.id)) for (const r of list) out.push({ key: 'rack' + r.id, type: 'rack', depth: depth + 1, row: r })
+    return out
+  }
+  const walk = (parentId: number | null, depth: number, seen: Set<number>): Node[] => {
+    const out: Node[] = []
+    for (const g of groups.value.filter((x) => (x.parent_id ?? null) === parentId).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (seen.has(g.id)) continue
+      const inner: Node[] = []
+      for (const s of sites.value.filter((x) => x.site_group_id === g.id)) inner.push(...siteNodes(s, depth + 1))
+      inner.push(...walk(g.id, depth + 1, new Set(seen).add(g.id)))
+      if (filtering.value && !inner.length) continue
+      out.push({ key: 'group' + g.id, type: 'group', depth, row: g })
+      if (!collapsed.value.has('group' + g.id)) out.push(...inner)
+    }
+    return out
+  }
+  const out = walk(null, 0, new Set())
+  for (const s of sites.value.filter((x) => !x.site_group_id)) out.push(...siteNodes(s, 0))
+  return out
+})
+
+const toggle = (key: string) => (collapsed.value.has(key) ? collapsed.value.delete(key) : collapsed.value.add(key))
+const submit = (payload: Record<string, any>) => (editing.value?.row ? api.put(`/racks/${editing.value.row.id}`, payload) : api.post('/racks', payload))
+const initial = () => editing.value?.row ?? { status: 'active', width: 19, u_height: 42, starting_unit: 1, desc_units: false, ...(editing.value?.defaults ?? {}) }
+function saved() {
+  editing.value = null
+  toast('Enregistré.')
+  load()
+}
+async function remove(row: any) {
+  if (!(await confirmDialog('Supprimer un rack', `Supprimer « ${row.name} » ? Cette action est irréversible.`))) return
+  try {
+    await api.del(`/racks/${row.id}`)
+    toast('Supprimé.')
+    load()
+  } catch (e) {
+    toast(e instanceof ApiError ? e.message : 'Suppression impossible.', 'error')
+  }
+}
 </script>
 
 <template>
-  <PageHeader title="Racks" subtitle="Baies et châssis, avec vue élévation (inspiré de NetBox)" />
-  <CrudTable resource="racks" perm="rack" noun="un rack" :columns="columns" :fields="fields" :defaults="{ status: 'active', width: 19, u_height: 42, starting_unit: 1, desc_units: false }"
-    :filters="[{ param: 'site_id', label: 'Site', resource: 'sites' }, { param: 'status', label: 'Statut', options: status }, { param: 'role_id', label: 'Rôle', resource: 'rack-roles' }]">
-    <template #cell-name="{ row }"><RouterLink :to="`/racks/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink></template>
-    <template #cell-usage="{ row }"><UsageBar class="w-56" :percent="((row.used_units ?? 0) / row.u_height) * 100" :label="`${row.used_units ?? 0} / ${row.u_height} U`" /></template>
-  </CrudTable>
+  <PageHeader title="Racks" subtitle="Baies et châssis regroupés par site, avec vue élévation (inspiré de NetBox)">
+    <button v-if="auth.can('add', 'rack')" class="btn-primary" @click="editing = { row: null }"><Plus :size="14" /> Ajouter un rack</button>
+  </PageHeader>
+
+  <div class="card">
+    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
+      <div class="relative">
+        <Search :size="14" class="pointer-events-none absolute left-2.5 top-2.5 text-slate-400" />
+        <input v-model="q" class="input w-56 pl-8" placeholder="Rechercher un rack…" aria-label="Rechercher un rack" />
+      </div>
+      <select v-model="statusFilter" class="input w-auto" aria-label="Statut">
+        <option :value="undefined">Statut : tous</option>
+        <option v-for="o in status" :key="o.value" :value="o.value">{{ o.label }}</option>
+      </select>
+      <select v-model="roleFilter" class="input w-auto" aria-label="Rôle">
+        <option :value="undefined">Rôle : tous</option>
+        <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
+      </select>
+    </div>
+    <p v-if="error" class="p-4 text-sm text-red-600">{{ error }}</p>
+    <div class="overflow-x-auto">
+      <table class="w-full">
+        <thead class="border-b border-slate-200 bg-slate-50">
+          <tr><th class="th">Nom</th><th class="th">Statut</th><th class="th">Rôle</th><th class="th">Hauteur</th><th class="th">Occupation</th><th class="th w-28" /></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr v-for="n in nodes" :key="n.key" class="hover:bg-slate-50" :class="n.type === 'group' ? 'bg-slate-50/60' : ''">
+            <template v-if="n.type !== 'rack'">
+              <td colspan="5" class="td" :style="{ paddingLeft: 12 + n.depth * 22 + 'px' }">
+                <button type="button" class="inline-flex items-center gap-1.5 text-left" :aria-expanded="!collapsed.has(n.key)" @click="toggle(n.key)">
+                  <ChevronRight :size="14" class="text-slate-400 transition-transform" :class="collapsed.has(n.key) ? '' : 'rotate-90'" />
+                  <FolderTree v-if="n.type === 'group'" :size="14" class="text-amber-500" />
+                  <MapPin v-else :size="14" class="text-brand-500" />
+                  <span class="font-semibold">{{ n.row.name }}</span>
+                  <span v-if="n.type === 'site'" class="badge bg-slate-100 text-slate-700">{{ n.count }} {{ n.count === 1 ? 'rack' : 'racks' }}</span>
+                </button>
+              </td>
+              <td class="td whitespace-nowrap text-right">
+                <button v-if="n.type === 'site' && auth.can('add', 'rack')" class="btn-default btn-sm" title="Ajouter un rack dans ce site" @click="editing = { row: null, defaults: { site_id: n.row.id } }"><Plus :size="12" /> Rack</button>
+              </td>
+            </template>
+            <template v-else>
+              <td class="td" :style="{ paddingLeft: 12 + n.depth * 22 + 20 + 'px' }"><RouterLink :to="`/racks/${n.row.id}`" class="font-medium text-brand-600 hover:underline">{{ n.row.name }}</RouterLink></td>
+              <td class="td">{{ rackStatusLabels[n.row.status] }}</td>
+              <td class="td">{{ n.row.role?.name ?? '—' }}</td>
+              <td class="td">{{ n.row.u_height }} U</td>
+              <td class="td"><UsageBar class="w-56" :percent="((n.row.used_units ?? 0) / n.row.u_height) * 100" :label="`${n.row.used_units ?? 0} / ${n.row.u_height} U`" /></td>
+              <td class="td whitespace-nowrap text-right">
+                <button v-if="auth.can('change', 'rack')" class="btn-default btn-sm" aria-label="Modifier" @click="editing = { row: n.row }"><Pencil :size="12" /></button>
+                <button v-if="auth.can('delete', 'rack')" class="btn-danger btn-sm ml-1" aria-label="Supprimer" @click="remove(n.row)"><Trash2 :size="12" /></button>
+              </td>
+            </template>
+          </tr>
+          <tr v-if="!nodes.length">
+            <td colspan="6" class="td py-8 text-center text-slate-400">{{ filtering ? 'Aucun rack ne correspond.' : 'Aucun site ni rack.' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <FormModal v-if="editing" :title="`${editing.row ? 'Modifier' : 'Ajouter'} un rack`" :fields="fields" :initial="initial()" :submit="submit" @close="editing = null" @saved="saved" />
 </template>
