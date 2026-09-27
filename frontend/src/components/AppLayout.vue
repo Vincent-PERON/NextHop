@@ -109,7 +109,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
       </nav>
 
       <div class="px-3 pb-4">
-        <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-secondary w-full justify-center"><Settings :size="18" /> Administration</RouterLink>
+        <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-admin w-full justify-center"><Settings :size="18" /> Administration</RouterLink>
         <RouterLink v-else-if="isAdmin" to="/" class="btn-secondary w-full justify-center"><ArrowLeft :size="18" /> Retour à l'application</RouterLink>
       </div>
     </aside>

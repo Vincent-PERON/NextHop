@@ -157,6 +157,11 @@
   @apply btn border-red-300 bg-surface text-red-700 hover:bg-red-50;
 }
 
+/* Bouton « Administration » de la sidebar : rouge plein, pour marquer le passage en zone d'administration. */
+@utility btn-admin {
+  @apply btn border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700;
+}
+
 @utility btn-sm {
   @apply px-2.5 py-1 text-xs;
 }
