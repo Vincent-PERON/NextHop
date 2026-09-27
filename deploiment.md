@@ -41,11 +41,15 @@ Ce document explique, pas à pas, comment installer **NextHop** (gestion d'adres
 |---|---|---|---|
 | `web` | HTTPS, interface Vue, proxy `/api` | **80 et 443** uniquement | volume `caddy-data` (certificats) |
 | `backend` | API, scans (ping, nmap, SNMP), LDAP / SSO / SMTP | non (réseau Docker privé) | aucune |
-| `db` | MariaDB | non | volume `NextHop-db` (**toutes vos données**) |
+| `db` | MariaDB | non | `data/mariadb/` (**toutes vos données, y compris les photos d'équipements**) |
 
 Tout se trouve à la racine du dépôt : `docker-compose.yml`, `docker-compose.override.yml` (essai local uniquement, voir §4.3), `Caddyfile`, `.env.example`, `backup.sh`.
 
-> ℹ️ **Nom technique.** L'application s'appelle désormais NextHop : le projet Compose, les images (`NextHop-backend`, `NextHop-web`) et le volume de données (`NextHop-db`) portent ce nom. Par compatibilité, quelques identifiants plus profonds restent `ipam` (nom de la base de données et de l'utilisateur MariaDB, préfixe des fichiers de sauvegarde `ipam-*.sql.gz`) : cela n'a aucune incidence pour les utilisateurs et n'a pas à être modifié.
+`data/mariadb/` est un répertoire du projet (pas un volume Docker nommé) : visible et déplaçable directement depuis
+l'hôte, jamais commité (`.gitignore`). Les photos d'équipements (baies) n'ont pas de stockage séparé : elles sont
+enregistrées en BLOB dans MariaDB, donc déjà incluses dans ce répertoire et dans les sauvegardes de `backup.sh`.
+
+> ℹ️ **Nom technique.** L'application s'appelle désormais NextHop : le projet Compose et les images (`NextHop-backend`, `NextHop-web`) portent ce nom. Par compatibilité, quelques identifiants plus profonds restent `ipam` (nom de la base de données et de l'utilisateur MariaDB, préfixe des fichiers de sauvegarde `ipam-*.sql.gz`) : cela n'a aucune incidence pour les utilisateurs et n'a pas à être modifié.
 
 ---
 
@@ -361,7 +365,7 @@ puis `docker compose restart web`. (Remplacez par vos plages ; `remote_ip` voit 
 | Caddy : « too many certificates » / limite Let's Encrypt | trop de tentatives récentes | attendre (limite horaire / hebdomadaire) ; ne pas supprimer le volume `caddy-data` inutilement |
 | Erreur 502 / « Bad Gateway » | l'API n'est pas prête ou a planté | `docker compose ps` et `docker compose logs --tail 100 backend` |
 | `backend` redémarre en boucle : « ADMIN_INITIAL_PASSWORD est obligatoire » | base vide et variable absente ou trop courte | renseigner `ADMIN_INITIAL_PASSWORD` (≥ 12 caractères) dans `.env`, puis `docker compose up -d` |
-| `backend` : « Access denied for user 'ipam' » | `MARIADB_PASSWORD` modifié **après** le premier démarrage (MariaDB ne relit ces variables qu'à l'initialisation du volume) | remettre l'ancien mot de passe, ou : `docker compose exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "ALTER USER ipam@\"%\" IDENTIFIED BY \"NOUVEAU\""'` avec la même valeur dans `.env` |
+| `backend` : « Access denied for user 'ipam' » | `MARIADB_PASSWORD` modifié **après** le premier démarrage (MariaDB ne relit ces variables qu'à l'initialisation de `data/mariadb`) | remettre l'ancien mot de passe, ou : `docker compose exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "ALTER USER ipam@\"%\" IDENTIFIED BY \"NOUVEAU\""'` avec la même valeur dans `.env` |
 | Connexion impossible / « Jeton CSRF invalide » | accès en HTTP ou par une autre adresse que `DOMAIN` | utiliser l'URL `https://DOMAIN` ; vider les cookies du site |
 | Secrets SMTP / LDAP / SSO « illisibles » | `APP_KEY` modifiée | remettre l'ancienne clé, sinon ressaisir les secrets dans l'interface |
 | Trop de tentatives de connexion (429) | limite anti-force brute atteinte | attendre 30 min, ou redémarrer l'API : `docker compose restart backend` (compteurs en base : `docker compose exec db …`) |
@@ -418,8 +422,9 @@ Variables gérées par `docker-compose.yml` (à ne pas modifier sans raison) : `
 
 ```bash
 cd /opt/nexthop
-docker compose down          # arrête et supprime les conteneurs ; les DONNÉES sont conservées (volumes)
-docker compose down -v       # ⚠️ supprime AUSSI les volumes : base de données et certificats perdus définitivement
+docker compose down          # arrête et supprime les conteneurs ; data/mariadb et les volumes caddy-* sont conservés
+docker compose down -v       # supprime aussi les volumes caddy-* (certificats) ; data/mariadb n'est PAS touché (ce
+                              # n'est pas un volume Docker, voir §1) : à supprimer vous-même si voulu (rm -rf data/mariadb)
 ```
 
-Faites une sauvegarde (§7.2) avant toute suppression de volumes.
+Faites une sauvegarde (§7.2) avant toute suppression de données.

@@ -29,6 +29,8 @@ Non repris volontairement : module Rack de phpIPAM, VLAN/VRF, NAT, circuits, cli
 
 Une seule pile Docker (`docker-compose.yml`, à la racine) sert les deux usages : **Caddy** (HTTPS automatique) + API + **MariaDB**, avec conteneurs durcis, base isolée, sauvegarde (`backup.sh`). `docker-compose.override.yml` est chargé automatiquement en plus par `docker compose` (publie le port MariaDB sur `127.0.0.1`, pour un essai local ou le développement natif ci-dessous) ; il n'est pas chargé avec `docker compose -f docker-compose.yml ...`, à utiliser en production. Guide complet de déploiement, pas à pas : **[deploiment.md](deploiment.md)**.
 
+Les données de MariaDB — **y compris les photos d'équipements** (baies), stockées en base — vivent dans `data/mariadb/` à la racine du projet (répertoire réel, pas un volume Docker nommé) : visibles, sauvegardables et déplaçables directement depuis l'hôte, jamais commitées (`.gitignore`). Ne sauvegardez pas ce répertoire par simple copie pendant que la base tourne (fichiers incohérents) : utilisez `./backup.sh` (dump SQL cohérent), voir plus bas.
+
 ### Essayer l'application (Docker, en local)
 
 Fait tourner toute la pile (interface, API, base) en local, sans nom de domaine ni certificat public — utile pour découvrir l'application ou vérifier un changement avant de le déployer.
@@ -46,9 +48,11 @@ fiable (normal en local — l'accepter manuellement). Connexion avec `ADMIN_INIT
 par défaut) et `ADMIN_INITIAL_PASSWORD` ; voir « Première connexion » ci-dessous.
 
 ```bash
-docker compose down          # arrêter (les données sont conservées dans les volumes)
-docker compose down -v       # arrêter et TOUT supprimer (base de données incluse)
+docker compose down          # arrêter (les données restent dans data/mariadb et les volumes caddy-*)
+docker compose down -v       # arrêter et supprimer les volumes caddy-* (certificats) ; data/mariadb n'est PAS touché
 ```
+
+Pour repartir d'une base vide, supprimez vous-même `data/mariadb/` (après un arrêt propre : `docker compose down`).
 
 ### Déploiement en production
 
@@ -159,7 +163,7 @@ cd frontend && npm run typecheck
 
 - Servir l'ensemble (UI + `/api`) **en HTTPS sur une même origine** via un reverse proxy (Caddy/Nginx) ; `NODE_ENV=production` active les cookies `secure`.
 - Générer un `APP_KEY` unique et fort, et le sauvegarder (il chiffre sessions et communautés SNMP).
-- Mots de passe MariaDB forts, sauvegardes chiffrées du volume `NextHop-db`.
+- Mots de passe MariaDB forts, sauvegardes chiffrées du répertoire `data/mariadb`.
 - CSP recommandée pour le frontend (à poser au niveau du reverse proxy) :
 
   ```

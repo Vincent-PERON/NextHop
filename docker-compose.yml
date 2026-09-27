@@ -23,7 +23,9 @@ services:
       - --collation-server=utf8mb4_unicode_ci
       - --skip-name-resolve
     volumes:
-      - NextHop-db:/var/lib/mysql
+      # Répertoire du projet plutôt qu'un volume Docker nommé : visible, sauvegardable et déplaçable directement
+      # depuis l'hôte. Contient aussi les images d'équipements (photos de baies), stockées en BLOB dans MariaDB.
+      - ./data/mariadb:/var/lib/mysql
     networks: [data]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -42,7 +44,7 @@ services:
   backend:
     build:
       context: ./backend
-    image: NextHop-backend:latest
+    image: nexthop-backend:latest
     restart: unless-stopped
     depends_on:
       db:
@@ -84,7 +86,7 @@ services:
   web:
     build:
       context: ./frontend
-    image: NextHop-web:latest
+    image: nexthop-web:latest
     restart: unless-stopped
     depends_on:
       backend:
@@ -115,6 +117,5 @@ networks:
   edge: {}
 
 volumes:
-  NextHop-db:
   caddy-data:
   caddy-config:
