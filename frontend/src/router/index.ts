@@ -20,6 +20,7 @@ const router = createRouter({
         { path: 'subnets/:id', name: 'subnet', component: () => import('@/views/SubnetDetailView.vue'), props: true, meta: { perms: [['view', 'subnet']] } },
         { path: 'racks', name: 'racks', component: () => import('@/views/RacksView.vue'), meta: { section: 'Racks', perms: [['view', 'rack']] } },
         { path: 'racks/:id', name: 'rack', component: () => import('@/views/RackDetailView.vue'), props: true, meta: { perms: [['view', 'rack']] } },
+        { path: 'search', name: 'search', component: () => import('@/views/SearchView.vue') },
         { path: 'account', name: 'account', component: () => import('@/views/AccountView.vue'), meta: { section: 'Compte' } },
         // vers la première page d'administration accessible (après chargement du profil : d'où beforeEnter et non redirect)
         { path: 'admin', component: { render: () => null }, beforeEnter: () => adminHome(useAuth()) ?? '/' },

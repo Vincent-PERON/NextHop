@@ -2,11 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { ArrowLeft, Bell, ChevronDown, ChevronRight, LogOut, Menu, Search, Settings, UserRound, X } from 'lucide-vue-next'
-import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import ToastHost from '@/components/ToastHost.vue'
 import AppLogo from '@/components/AppLogo.vue'
-import ThemeToggle from '@/components/ThemeToggle.vue'
 import { adminHome, adminNav, appNav, visibleNav, type NavItem } from '@/navigation'
 
 const auth = useAuth()
@@ -31,22 +29,13 @@ const toggleGroup = (item: NavItem) => (openGroups[item.label] = !groupOpen(item
 const sidebarOpen = ref(false)
 watch(() => route.fullPath, () => (sidebarOpen.value = false))
 
-// ---- recherche globale
-const q = ref('')
-const results = ref<any>(null)
-let timer: ReturnType<typeof setTimeout>
-watch(q, (v) => {
-  clearTimeout(timer)
-  if (v.trim().length < 2) return (results.value = null)
-  timer = setTimeout(async () => {
-    try { results.value = await api.get('/search', { q: v.trim() }) } catch { results.value = null }
-  }, 250)
-})
-const hasResults = computed(() => results.value && Object.values(results.value).some((l: any) => l.length))
-function go(path: string) {
-  q.value = ''
-  results.value = null
-  router.push(path)
+// ---- recherche globale : la saisie ouvre la page « Recherche » (résultats complets, façon phpIPAM)
+const q = ref(typeof route.query.q === 'string' ? route.query.q : '')
+watch(() => route.query.q, (v) => (q.value = typeof v === 'string' ? v : route.name === 'search' ? q.value : ''))
+function submitSearch() {
+  const term = q.value.trim()
+  if (term.length < 2) return
+  router.push({ name: 'search', query: { q: term } })
 }
 
 // ---- menu utilisateur
@@ -129,26 +118,15 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
       <header class="flex items-center gap-3 px-4 pt-4 md:px-6">
         <button class="btn-default px-2.5 md:hidden" aria-label="Ouvrir le menu" @click="sidebarOpen = true"><Menu :size="18" /></button>
 
-        <div v-if="!isAdmin" class="relative w-full max-w-md">
-          <Search :size="16" class="pointer-events-none absolute left-3.5 top-3 text-slate-500" />
-          <input v-model="q" type="search" placeholder="Rechercher IP, sous-réseau, hôte, MAC, rack…" aria-label="Recherche globale" class="input pl-10" />
-          <div v-if="results" class="absolute left-0 right-0 top-12 z-30 max-h-96 overflow-y-auto rounded-lg border border-slate-200 bg-surface text-sm text-slate-700 shadow-lg">
-            <p v-if="!hasResults" class="px-4 py-3 text-slate-500">Aucun résultat.</p>
-            <template v-for="(label, key) in { sites: 'Sites', subnets: 'Sous-réseaux', ips: 'Adresses IP', racks: 'Racks', devices: 'Équipements' }" :key="key">
-              <template v-if="results[key]?.length">
-                <div class="bg-slate-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">{{ label }}</div>
-                <button v-for="r in results[key]" :key="key + r.id" class="block w-full px-4 py-2 text-left hover:bg-slate-50"
-                  @click="go(key === 'sites' ? `/sites/${r.id}` : key === 'subnets' ? `/subnets/${r.id}` : key === 'ips' ? `/subnets/${r.subnet_id}?ip=${r.ip}` : key === 'racks' ? `/racks/${r.id}` : auth.isSuperuser ? `/admin/racks/devices?q=${encodeURIComponent(r.name ?? '')}` : r.rack_id ? `/racks/${r.rack_id}` : '/racks')">
-                  <span class="font-mono">{{ r.cidr ?? r.ip ?? r.name }}</span>
-                  <span v-if="(r.name && (r.cidr || r.ip)) || r.hostname" class="ml-2 text-slate-500">{{ r.name ?? r.hostname }}</span>
-                </button>
-              </template>
-            </template>
+        <form v-if="!isAdmin" class="flex w-full max-w-lg gap-2" role="search" @submit.prevent="submitSearch">
+          <div class="relative min-w-0 flex-1">
+            <Search :size="16" class="pointer-events-none absolute left-3.5 top-3 text-slate-500" />
+            <input v-model="q" type="search" minlength="2" maxlength="100" placeholder="Rechercher IP, sous-réseau, hôte, MAC, VLAN, rack…" aria-label="Recherche globale" class="input pl-10" />
           </div>
-        </div>
+          <button type="submit" class="btn-default" aria-label="Lancer la recherche"><Search :size="16" /><span class="hidden lg:inline">Rechercher</span></button>
+        </form>
 
         <div class="ml-auto flex items-center gap-2">
-          <ThemeToggle />
           <RouterLink v-if="auth.isSuperuser" to="/admin/audit" class="relative rounded-full p-2 text-slate-700 hover:bg-surface" title="Journal d'audit" aria-label="Journal d'audit"><Bell :size="20" /></RouterLink>
 
           <div ref="menuRoot" class="relative">

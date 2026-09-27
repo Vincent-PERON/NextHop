@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { ApiError } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
+import ThemeSelector from '@/components/ThemeSelector.vue'
 import { toast } from '@/composables/useUi'
 
 const auth = useAuth()
@@ -28,8 +29,17 @@ async function submit() {
 </script>
 
 <template>
-  <PageHeader title="Mon compte" subtitle="Changer l'adresse e-mail de connexion et le mot de passe (12 caractères minimum)" />
+  <PageHeader title="Mon compte" subtitle="Apparence, adresse e-mail de connexion et mot de passe" />
+
+  <section class="card mb-6 max-w-2xl p-5" aria-labelledby="appearance-title">
+    <h2 id="appearance-title" class="mb-1 text-lg font-bold">Apparence</h2>
+    <p class="mb-4 text-sm text-slate-500">Choisissez le thème de l'interface. Ce choix est mémorisé sur cet appareil.</p>
+    <ThemeSelector />
+  </section>
+
   <form class="card max-w-md space-y-3 p-5" @submit.prevent="submit">
+    <h2 class="text-lg font-bold">Identifiants de connexion</h2>
+    <p class="text-sm text-slate-500">Changer l'adresse e-mail et le mot de passe (12 caractères minimum).</p>
     <p v-if="error" class="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
     <div><label class="label" for="mail">Adresse e-mail</label><input id="mail" v-model="email" type="email" class="input" autocomplete="username" maxlength="254" required /></div>
     <div><label class="label" for="cur">Mot de passe actuel</label><input id="cur" v-model="current" type="password" class="input" autocomplete="current-password" required /></div>
