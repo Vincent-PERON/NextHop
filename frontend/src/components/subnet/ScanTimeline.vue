@@ -68,7 +68,7 @@ const remaining = computed<number | null>(() => {
         <span>Écoulé : <b class="font-mono">{{ fmtClock(elapsed) }}</b></span>
         <span v-if="scan.status === 'running' || scan.status === 'pending'">
           Temps restant estimé :
-          <b v-if="remaining !== null && remaining > 0.5" class="font-mono text-base text-brand-700">{{ fmtClock(remaining) }}</b>
+          <b v-if="remaining !== null && remaining > 0.5" class="font-mono text-sm text-brand-700">{{ fmtClock(remaining) }}</b>
           <b v-else class="text-brand-700">finalisation…</b>
         </span>
       </span>

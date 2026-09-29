@@ -73,7 +73,7 @@ function switchMode(m: 'local' | 'ldap') {
         <p class="font-mono text-xs text-slate-500">IPAM · DCIM · for network admins</p>
       </div>
       <form class="card p-8" @submit.prevent="submit">
-        <h1 class="mb-6 text-center text-2xl font-bold">Connexion à NextHop</h1>
+        <h1 class="mb-6 text-center text-xl font-bold">Connexion à NextHop</h1>
         <p v-if="error" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
         <template v-if="mode === 'local'">

@@ -14,7 +14,7 @@ const lbl: Record<string, string> = { pending: 'En attente', running: 'En cours'
   <div class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-16" role="dialog" aria-modal="true" @keydown.esc="emit('close')">
     <div class="card w-full max-w-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-        <h2 class="text-base font-semibold">Historique des scans</h2>
+        <h2 class="text-sm font-semibold">Historique des scans</h2>
         <button class="text-slate-400 hover:text-slate-700" aria-label="Fermer" @click="emit('close')"><X :size="18" /></button>
       </div>
       <table class="w-full">

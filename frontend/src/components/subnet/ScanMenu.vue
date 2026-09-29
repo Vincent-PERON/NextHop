@@ -60,7 +60,7 @@ void props
     <div v-if="choosing" class="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 p-4 pt-24" role="dialog" aria-modal="true" @keydown.esc="choosing = false">
       <div class="card w-full max-w-md">
         <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-          <h2 class="text-base font-semibold">Scan de découverte</h2>
+          <h2 class="text-sm font-semibold">Scan de découverte</h2>
           <button class="text-slate-400 hover:text-slate-700" aria-label="Fermer" @click="choosing = false"><X :size="18" /></button>
         </div>
         <div class="space-y-2 p-5">
