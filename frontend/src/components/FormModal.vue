@@ -100,7 +100,7 @@ async function onSubmit() {
   >
     <form :class="inline ? '' : 'card w-full max-w-2xl'" @submit.prevent="onSubmit">
       <div v-if="!inline" class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-        <h2 class="text-base font-semibold">{{ title }}</h2>
+        <h2 class="text-sm font-semibold">{{ title }}</h2>
         <button type="button" class="text-slate-400 hover:text-slate-700" aria-label="Fermer" @click="emit('close')"><X :size="18" /></button>
       </div>
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" :class="inline ? '' : 'p-5'">

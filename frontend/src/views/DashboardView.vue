@@ -55,7 +55,7 @@ const tiles = [
     </div>
 
     <div v-if="auth.can('view', 'subnet')" class="card">
-      <h2 class="border-b border-slate-200 px-6 py-4 text-xl font-bold">Sous-réseaux les plus utilisés</h2>
+      <h2 class="border-b border-slate-200 px-6 py-4 text-lg font-bold">Sous-réseaux les plus utilisés</h2>
       <p v-if="!stats.top_subnets.length" class="p-6 text-sm text-slate-500">Aucune adresse enregistrée pour l'instant.</p>
       <ul class="divide-y divide-slate-100">
         <li v-for="s in stats.top_subnets" :key="s.id" class="grid grid-cols-1 items-center gap-1 px-6 py-3 sm:grid-cols-[14rem_1fr] sm:gap-3">
@@ -66,7 +66,7 @@ const tiles = [
     </div>
 
     <div v-if="auth.isSuperuser" class="card">
-      <h2 class="flex items-center justify-between border-b border-slate-200 px-6 py-4 text-xl font-bold">
+      <h2 class="flex items-center justify-between border-b border-slate-200 px-6 py-4 text-lg font-bold">
         Journal des modifications
         <RouterLink to="/admin/audit" class="text-sm font-medium text-brand-600 hover:underline">Tout voir</RouterLink>
       </h2>

@@ -61,7 +61,7 @@ async function run() {
   <div class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-12" role="dialog" aria-modal="true" @keydown.esc="emit('close')">
     <div class="card w-full max-w-lg">
       <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-        <h2 class="text-base font-semibold">Exporter la baie</h2>
+        <h2 class="text-sm font-semibold">Exporter la baie</h2>
         <button type="button" class="text-slate-400 hover:text-slate-700" aria-label="Fermer" @click="emit('close')"><X :size="18" /></button>
       </div>
 

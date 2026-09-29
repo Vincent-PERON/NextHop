@@ -13,6 +13,8 @@ import SubnetChangelog from '@/components/subnet/SubnetChangelog.vue'
 import ScanMenu from '@/components/subnet/ScanMenu.vue'
 import ScanPanel from '@/components/subnet/ScanPanel.vue'
 import ScanHistory from '@/components/subnet/ScanHistory.vue'
+import MacVendorIcon from '@/components/MacVendorIcon.vue'
+import NoteIcon from '@/components/NoteIcon.vue'
 import { useScan } from '@/composables/useScan'
 import { vlanField, vlanLabel as fmtVlan } from '@/composables/vlanField'
 import { stateLabels, stateClasses, fmtDate } from '@/composables/useIp'
@@ -67,7 +69,7 @@ const baseFields: Field[] = [
 ]
 const baseColumns = [
   { key: 'ip', label: 'Adresse IP' }, { key: 'hostname', label: "Nom d'hôte" }, { key: 'description', label: 'Description' },
-  { key: 'mac', label: 'MAC' }, { key: 'owner', label: 'Propriétaire' }, { key: 'state', label: 'État' }, { key: 'last_seen', label: 'Dernière détection' },
+  { key: 'mac', label: 'MAC' }, { key: 'owner', label: 'Propriétaire' }, { key: 'state', label: 'État' }, { key: 'note', label: 'Note' }, { key: 'last_seen', label: 'Dernière détection' },
 ]
 // Champs personnalisés : dans le formulaire (avant la note) et, s'ils sont « visibles », en colonnes du tableau
 const fields = computed<Field[]>(() => {
@@ -138,9 +140,9 @@ async function remove() {
       </div>
       <UsageBar :percent="subnet.usage.percent" :label="`${subnet.usage.percent.toFixed(1)} %`" />
       <dl class="mt-3 grid grid-cols-3 gap-3 text-sm">
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP utilisées</dt><dd class="text-lg font-semibold text-slate-800">{{ nf(subnet.usage.used) }}</dd></div>
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP libres</dt><dd class="text-lg font-semibold text-green-700">{{ nf(subnet.usage.free) }}</dd></div>
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">Utilisation</dt><dd class="text-lg font-semibold text-brand-700">{{ subnet.usage.percent.toFixed(1) }} %</dd></div>
+        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP utilisées</dt><dd class="text-base font-semibold text-slate-800">{{ nf(subnet.usage.used) }}</dd></div>
+        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP libres</dt><dd class="text-base font-semibold text-green-700">{{ nf(subnet.usage.free) }}</dd></div>
+        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">Utilisation</dt><dd class="text-base font-semibold text-brand-700">{{ subnet.usage.percent.toFixed(1) }} %</dd></div>
       </dl>
       <dl class="mt-3 grid gap-x-8 gap-y-1 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
         <div class="flex gap-2"><dt class="w-24 text-slate-500">Passerelle</dt><dd class="font-mono">{{ subnet.gateway ?? '—' }}</dd></div>
@@ -164,6 +166,14 @@ async function remove() {
         <template #toolbar><button v-if="auth.can('add', 'ip_address')" class="btn-add" @click="firstFree"><Wand2 :size="14" /> Première IP libre</button></template>
         <template #cell-ip="{ row }"><span class="font-mono" :class="row.ip === highlight ? 'rounded bg-yellow-100 px-1' : ''">{{ row.ip }}</span></template>
         <template #cell-state="{ row }"><span class="badge" :class="stateClasses[row.state]">{{ stateLabels[row.state] }}</span></template>
+        <template #cell-mac="{ row }">
+          <span v-if="row.mac" class="inline-flex items-center gap-1 font-mono">{{ row.mac }}<MacVendorIcon :mac="row.mac" /></span>
+          <span v-else>—</span>
+        </template>
+        <template #cell-note="{ row }">
+          <NoteIcon v-if="row.note" :note="row.note" />
+          <span v-else>—</span>
+        </template>
         <template #cell-last_seen="{ row }">{{ fmtDate(row.last_seen) }}</template>
       </CrudTable>
       <h2 class="mb-2 mt-6 font-semibold">Carte des adresses IP</h2>

@@ -183,7 +183,7 @@ async function copy(text: string) {
       <label v-if="p.has_secret" class="mt-2 flex items-center gap-2 text-sm text-slate-600"><input v-model="clearSecret[active]" type="checkbox" class="h-4 w-4 rounded border-slate-300" /> Supprimer le secret enregistré</label>
     </FormRow>
 
-    <div class="grid gap-x-6 pt-5 sm:grid-cols-[13rem_1fr]"><span class="hidden sm:block" /><h2 class="text-xl font-bold text-slate-800">Comptes</h2></div>
+    <div class="grid gap-x-6 pt-5 sm:grid-cols-[13rem_1fr]"><span class="hidden sm:block" /><h2 class="text-lg font-bold text-slate-800">Comptes</h2></div>
     <FormRow>
       <label class="flex items-start gap-3">
         <input v-model="p.auto_create" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300" />

@@ -42,7 +42,9 @@ export const splitValidator = vine.compile(
   vine.object({ mask: vine.number().min(1).max(128).withoutDecimals(), create: vine.boolean().optional() })
 )
 
-const host = /^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
+// Format DNS assoupli : autorise aussi le tiret bas (_), très répandu sur les noms NetBIOS/Windows
+// bien qu'il ne soit pas strictement valide en DNS (RFC 1123).
+const host = /^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?)(\.[a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?)*$/
 
 export const ipValidator = vine.compile(
   vine
@@ -62,7 +64,9 @@ export const ipValidator = vine.compile(
       note: optText(2000),
       device_id: optId(),
       exclude_ping: vine.boolean().optional(),
-      custom_fields: vine.record(vine.any()).nullable().optional(),
+      // .nullable() sur vine.any() : un champ personnalisé non renseigné est envoyé à `null` (voir
+      // splitCustomPayload côté front) — sans ça, vine.any() le rejette comme « doit être défini ».
+      custom_fields: vine.record(vine.any().nullable()).nullable().optional(),
     })
     .toCamelCase()
 )

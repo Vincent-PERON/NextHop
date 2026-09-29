@@ -122,7 +122,7 @@
 
 @layer base {
   body {
-    @apply bg-page font-sans text-base text-slate-600 antialiased;
+    @apply bg-page font-sans text-sm text-slate-600 antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
     @apply tracking-tight text-slate-900;
@@ -133,7 +133,7 @@
 }
 
 @utility btn {
-  @apply inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[0.95rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 @utility btn-primary {
@@ -167,11 +167,11 @@
 }
 
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-[0.95rem] text-slate-800 placeholder:text-slate-500 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:bg-slate-100;
+  @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:bg-slate-100;
 }
 
 @utility label {
-  @apply mb-2 block text-[0.95rem] font-semibold text-slate-600;
+  @apply mb-2 block text-sm font-semibold text-slate-600;
 }
 
 @utility card {
@@ -183,7 +183,7 @@
 }
 
 @utility td {
-  @apply px-4 py-3 text-[0.95rem];
+  @apply px-4 py-3 text-sm;
 }
 
 @utility badge {
