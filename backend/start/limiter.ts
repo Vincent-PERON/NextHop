@@ -17,6 +17,11 @@ export const authTestThrottle = limiter.define('auth_test', (ctx) =>
   limiter.allowRequests(10).every('1 minute').usingKey(`auth_test_${ctx.request.ip()}`)
 )
 
+/** Analyser un dump SQL (jusqu'à 64mb) est coûteux en CPU/mémoire : limite les tentatives répétées. */
+export const phpipamImportThrottle = limiter.define('phpipam_import', (ctx) =>
+  limiter.allowRequests(5).every('1 minute').usingKey(`phpipam_import_${ctx.request.ip()}`)
+)
+
 /** Démarrage / retour SSO et connexion LDAP : plafond par IP en plus des limites de tentatives. */
 export const externalLoginThrottle = limiter.define('external_login', (ctx) =>
   limiter.allowRequests(env.get('EXTERNAL_LOGIN_RATE', 60)).every('1 minute').usingKey(`ext_${ctx.request.ip()}`)

@@ -34,6 +34,7 @@ const router = createRouter({
         { path: 'admin/subnets', name: 'admin-subnets', component: () => import('@/views/admin/SubnetsAdminView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/vlans', name: 'admin-vlans', component: () => import('@/views/admin/VlansView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/custom-fields', name: 'admin-custom-fields', component: () => import('@/views/admin/CustomFieldsView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
+        { path: 'admin/phpipam-import', name: 'admin-phpipam-import', component: () => import('@/views/admin/PhpIpamImportView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/racks', redirect: '/admin/racks/devices' },
         { path: 'admin/racks/devices', name: 'admin-devices', component: () => import('@/views/DevicesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },
         { path: 'admin/racks/device-types', name: 'admin-device-types', component: () => import('@/views/DeviceTypesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },

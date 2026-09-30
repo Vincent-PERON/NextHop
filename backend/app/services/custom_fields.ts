@@ -1,10 +1,29 @@
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import CustomField from '#models/custom_field'
 import { unprocessable } from '#exceptions/unprocessable'
+import { slugify } from '#services/text'
 
 export type CustomValue = string | number | boolean
 export type CustomValues = Record<string, CustomValue>
 
+export const MAX_CUSTOM_FIELDS = 50
+
 export const listCustomFields = () => CustomField.query().orderBy('position').orderBy('id')
+
+/**
+ * Clé de stockage interne, jamais saisie ni affichée : dérivée du libellé (`[a-z][a-z0-9_]{0,39}`) et rendue
+ * unique. Elle ne change plus ensuite, même si le libellé est modifié. `trx` : pour rester cohérent avec les
+ * champs déjà créés dans la même transaction (import en masse notamment).
+ */
+export async function generateFieldName(label: string, trx?: TransactionClientContract) {
+  let base = slugify(label).replaceAll('-', '_')
+  if (!/^[a-z]/.test(base)) base = `champ_${base}`.replace(/_$/, '')
+  base = base.slice(0, 34).replace(/_+$/, '') || 'champ'
+  let name = base
+  const query = () => (trx ? CustomField.query({ client: trx }) : CustomField.query())
+  for (let i = 2; await query().where('name', name).first(); i++) name = `${base}_${i}`
+  return name
+}
 
 const isEmpty = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '')
 
