@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '@/stores/auth'
-import { adminHome } from '@/navigation'
+import { useModules } from '@/stores/modules'
+import { adminHome, type ModuleKey } from '@/navigation'
 import { toast } from '@/composables/useUi'
 
 const router = createRouter({
@@ -19,8 +20,8 @@ const router = createRouter({
         { path: 'subnets', name: 'subnets', component: () => import('@/views/SubnetsView.vue'), meta: { section: 'IPAM', perms: [['view', 'subnet']] } },
         { path: 'subnets/:id', name: 'subnet', component: () => import('@/views/SubnetDetailView.vue'), props: true, meta: { perms: [['view', 'subnet']] } },
         { path: 'vlans', name: 'vlans', component: () => import('@/views/VlansView.vue'), meta: { section: 'IPAM', perms: [['view', 'vlan']] } },
-        { path: 'pabx-circuits', name: 'pabx-circuits', component: () => import('@/views/PabxCircuitsView.vue'), meta: { section: 'IPAM', perms: [['view', 'pabx_circuit']] } },
-        { path: 'fiber-circuits', name: 'fiber-circuits', component: () => import('@/views/FiberCircuitsView.vue'), meta: { section: 'IPAM', perms: [['view', 'fiber_circuit']] } },
+        { path: 'pabx-circuits', name: 'pabx-circuits', component: () => import('@/views/PabxCircuitsView.vue'), meta: { section: 'IPAM', perms: [['view', 'pabx_circuit']], module: 'pabx_circuit' } },
+        { path: 'fiber-circuits', name: 'fiber-circuits', component: () => import('@/views/FiberCircuitsView.vue'), meta: { section: 'IPAM', perms: [['view', 'fiber_circuit']], module: 'fiber_circuit' } },
         { path: 'tools/subnet-calculator', name: 'subnet-calculator', component: () => import('@/views/SubnetCalculatorView.vue'), meta: { section: 'Outils' } },
         { path: 'tools/mac-vendor', name: 'mac-vendor', component: () => import('@/views/MacVendorView.vue'), meta: { section: 'Outils' } },
         { path: 'racks', name: 'racks', component: () => import('@/views/RacksView.vue'), meta: { section: 'Baies', perms: [['view', 'rack']] } },
@@ -34,7 +35,8 @@ const router = createRouter({
         { path: 'admin/subnets', name: 'admin-subnets', component: () => import('@/views/admin/SubnetsAdminView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/vlans', name: 'admin-vlans', component: () => import('@/views/admin/VlansView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/custom-fields', name: 'admin-custom-fields', component: () => import('@/views/admin/CustomFieldsView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
-        { path: 'admin/phpipam-import', name: 'admin-phpipam-import', component: () => import('@/views/admin/PhpIpamImportView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
+        { path: 'admin/phpipam-import', name: 'admin-phpipam-import', component: () => import('@/views/admin/PhpIpamImportView.vue'), meta: { section: ['Administration', 'Import/Export'], superuser: true } },
+        { path: 'admin/modules', name: 'admin-modules', component: () => import('@/views/admin/ModulesView.vue'), meta: { section: ['Administration', 'Modules'], superuser: true } },
         { path: 'admin/racks', redirect: '/admin/racks/devices' },
         { path: 'admin/racks/devices', name: 'admin-devices', component: () => import('@/views/DevicesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },
         { path: 'admin/racks/device-types', name: 'admin-device-types', component: () => import('@/views/DeviceTypesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },
@@ -67,6 +69,8 @@ router.beforeEach(async (to, from) => {
   const auth = useAuth()
   if (!auth.ready) await auth.init()
   if (!to.meta.public && !auth.user) return { name: 'login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} }
+  const modules = useModules()
+  if (auth.user && !modules.ready) await modules.init()
   // Première connexion : aucune autre page tant que l'e-mail et le mot de passe par défaut n'ont pas été changés
   if (auth.user?.must_change_credentials && to.name !== 'first-login') return { name: 'first-login' }
   if (to.name === 'first-login' && !auth.user?.must_change_credentials) return { name: auth.user ? 'dashboard' : 'login' }
@@ -76,6 +80,10 @@ router.beforeEach(async (to, from) => {
   const denied = to.meta.superuser ? !auth.isSuperuser : !auth.canAll(to.meta.perms as [string, string][] | undefined)
   if (denied) {
     toast("Vous n'avez pas accès à cette page.", 'error')
+    return from.name ? false : { name: 'dashboard' }
+  }
+  if (to.meta.module && !modules.enabledModules[to.meta.module]) {
+    toast('Ce module est désactivé.', 'error')
     return from.name ? false : { name: 'dashboard' }
   }
 })
@@ -89,5 +97,7 @@ declare module 'vue-router' {
     /** droits requis : toutes les paires [action, type] */
     perms?: [action: string, type: string][]
     superuser?: boolean
+    /** Page d'un module optionnel (Administration → Modules) : masquée/refusée si désactivé. */
+    module?: ModuleKey
   }
 }

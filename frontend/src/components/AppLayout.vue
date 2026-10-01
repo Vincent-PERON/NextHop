@@ -3,18 +3,20 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { ArrowLeft, Bell, ChevronDown, ChevronRight, LogOut, Menu, Search, Settings, UserRound, X } from 'lucide-vue-next'
 import { useAuth } from '@/stores/auth'
+import { useModules } from '@/stores/modules'
 import ToastHost from '@/components/ToastHost.vue'
 import AppLogo from '@/components/AppLogo.vue'
 import { adminHome, adminNav, appNav, visibleNav, type NavItem } from '@/navigation'
 
 const auth = useAuth()
+const modules = useModules()
 const router = useRouter()
 const route = useRoute()
 
 const isAdmin = computed(() => route.path.startsWith('/admin'))
 
 // Menus filtrés selon les droits : on ne montre que ce que le serveur laissera ouvrir
-const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser }))
+const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser, enabledModules: modules.enabledModules }))
 const nav = computed(() => visibleNav(isAdmin.value ? adminNav : appNav, gate.value))
 const adminEntry = computed(() => adminHome(gate.value))
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))

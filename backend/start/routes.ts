@@ -2,6 +2,7 @@ import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
 import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle, phpipamImportThrottle } from '#start/limiter'
 import { requires } from '#middleware/can_middleware'
+import { requireModule } from '#middleware/module_middleware'
 
 const AuthController = () => import('#controllers/auth_controller')
 const RacksController = () => import('#controllers/racks_controller')
@@ -41,6 +42,7 @@ router
         router.get('stats', '#controllers/stats_controller')
         router.get('search', '#controllers/search_controller')
         router.get('tools/mac-vendor', '#controllers/tools_controller.macVendor')
+        router.get('modules', '#controllers/modules_controller.show')
 
         // --- Administration (comptes, groupes, autorisations, SMTP, journal d'audit) : super-utilisateurs uniquement
         router
@@ -55,6 +57,7 @@ router
             router.get('admin/object-types', '#controllers/object_permissions_controller.types')
             router.post('admin/phpipam-import/preview', '#controllers/phpipam_import_controller.preview').use(phpipamImportThrottle)
             router.post('admin/phpipam-import/confirm', '#controllers/phpipam_import_controller.confirm').use(phpipamImportThrottle)
+            router.put('admin/modules', '#controllers/modules_controller.update')
             router.resource('users', '#controllers/users_controller').apiOnly()
             router.resource('groups', '#controllers/groups_controller').apiOnly()
             router.resource('object-permissions', '#controllers/object_permissions_controller').apiOnly()
@@ -63,8 +66,8 @@ router
 
         // --- Ressources CRUD : le droit (view/add/change/delete + contraintes) est contrôlé dans ResourceController
         router.resource('vlans', '#controllers/vlans_controller').apiOnly()
-        router.resource('pabx-circuits', '#controllers/pabx_circuits_controller').apiOnly()
-        router.resource('fiber-circuits', '#controllers/fiber_circuits_controller').apiOnly()
+        router.resource('pabx-circuits', '#controllers/pabx_circuits_controller').apiOnly().use('*', requireModule('pabx_circuit'))
+        router.resource('fiber-circuits', '#controllers/fiber_circuits_controller').apiOnly().use('*', requireModule('fiber_circuit'))
         router.get('custom-fields/definitions', '#controllers/custom_fields_controller.definitions').use(requires(['view', 'ip_address']))
         router.resource('custom-fields', '#controllers/custom_fields_controller').apiOnly() // super-utilisateurs (type non attribuable)
         router.resource('site-groups', '#controllers/site_groups_controller').apiOnly()

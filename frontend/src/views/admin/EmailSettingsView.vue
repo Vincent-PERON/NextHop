@@ -2,11 +2,9 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Send, ShieldAlert } from 'lucide-vue-next'
 import { api, ApiError } from '@/api/client'
-import { useAuth } from '@/stores/auth'
 import PageHeader from '@/components/PageHeader.vue'
 import { toast } from '@/composables/useUi'
 
-const auth = useAuth()
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
@@ -85,8 +83,8 @@ async function save() {
   }
 }
 
-// ---- e-mail de test
-const testTo = ref(auth.user?.email ?? '')
+// ---- e-mail de test (champ vide par défaut : ne pas présupposer une adresse à utiliser)
+const testTo = ref('')
 const testing = ref(false)
 const testResult = ref<null | { ok: boolean; text: string }>(null)
 async function sendTest() {
