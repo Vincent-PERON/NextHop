@@ -1,4 +1,4 @@
-import { Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -32,6 +32,7 @@ export const adminNav: NavSection[] = [
       { to: '/admin/subnets', label: 'Sous-réseaux', icon: Network, superuser: true },
       { to: '/admin/vlans', label: 'VLAN', icon: Waypoints, superuser: true },
       { to: '/admin/custom-fields', label: 'Champs personnalisés', icon: ListPlus, superuser: true },
+      { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true },
     ] },
     { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },

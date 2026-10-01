@@ -1,6 +1,6 @@
 import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
-import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle } from '#start/limiter'
+import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle, phpipamImportThrottle } from '#start/limiter'
 import { requires } from '#middleware/can_middleware'
 
 const AuthController = () => import('#controllers/auth_controller')
@@ -53,6 +53,8 @@ router
             router.put('admin/auth-providers/:type', '#controllers/auth_providers_controller.update')
             router.post('admin/auth-providers/:type/test', '#controllers/auth_providers_controller.test').use(authTestThrottle)
             router.get('admin/object-types', '#controllers/object_permissions_controller.types')
+            router.post('admin/phpipam-import/preview', '#controllers/phpipam_import_controller.preview').use(phpipamImportThrottle)
+            router.post('admin/phpipam-import/confirm', '#controllers/phpipam_import_controller.confirm').use(phpipamImportThrottle)
             router.resource('users', '#controllers/users_controller').apiOnly()
             router.resource('groups', '#controllers/groups_controller').apiOnly()
             router.resource('object-permissions', '#controllers/object_permissions_controller').apiOnly()

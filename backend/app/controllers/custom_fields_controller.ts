@@ -3,11 +3,8 @@ import db from '@adonisjs/lucid/services/db'
 import ResourceController from '#controllers/resource_controller'
 import CustomField from '#models/custom_field'
 import { customFieldCreateValidator, customFieldUpdateValidator } from '#validators/custom_field'
-import { listCustomFields } from '#services/custom_fields'
+import { listCustomFields, generateFieldName, MAX_CUSTOM_FIELDS } from '#services/custom_fields'
 import { unprocessable } from '#exceptions/unprocessable'
-import { slugify } from '#services/text'
-
-const MAX_FIELDS = 50
 
 export default class CustomFieldsController extends ResourceController {
   protected model = CustomField
@@ -28,25 +25,12 @@ export default class CustomFieldsController extends ResourceController {
     } else {
       payload.options = null
     }
-    if (!existing) payload.name = await this.uniqueName(payload.label)
+    if (!existing) payload.name = await generateFieldName(payload.label)
     if (!existing) {
       const n = await CustomField.query().count('* as n').first()
-      if (Number(n?.$extras.n ?? 0) >= MAX_FIELDS) return unprocessable(`Limite de ${MAX_FIELDS} champs personnalisés atteinte.`)
+      if (Number(n?.$extras.n ?? 0) >= MAX_CUSTOM_FIELDS) return unprocessable(`Limite de ${MAX_CUSTOM_FIELDS} champs personnalisés atteinte.`)
     }
     return payload
-  }
-
-  /**
-   * Clé de stockage interne, jamais saisie ni affichée : dérivée du libellé (`[a-z][a-z0-9_]{0,39}`) et rendue unique.
-   * Elle ne change plus ensuite, même si le libellé est modifié.
-   */
-  private async uniqueName(label: string) {
-    let base = slugify(label).replaceAll('-', '_')
-    if (!/^[a-z]/.test(base)) base = `champ_${base}`.replace(/_$/, '')
-    base = base.slice(0, 34).replace(/_+$/, '') || 'champ'
-    let name = base
-    for (let i = 2; await CustomField.query().where('name', name).first(); i++) name = `${base}_${i}`
-    return name
   }
 
   /** Nettoie les valeurs orphelines dans les adresses IP. Le nom est validé (`[a-z0-9_]`) et passé en paramètre. */

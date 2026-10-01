@@ -12,7 +12,7 @@ function scrub(data: Record<string, unknown> | undefined) {
 
 export async function audit(
   ctx: HttpContext,
-  action: 'create' | 'update' | 'delete' | 'scan' | 'login' | 'logout',
+  action: 'create' | 'update' | 'delete' | 'scan' | 'login' | 'logout' | 'import',
   entityType: string,
   entityId: number | null,
   changes?: Record<string, unknown>,

@@ -45,9 +45,11 @@ const bodyParserConfig = defineConfig({
 
     /**
      * Maximum limit of data to parse including all files
-     * and fields
+     * and fields. Relevé à 64mb pour l'upload d'un dump SQL phpIPAM (admin/phpipam-import) ;
+     * les autres routes d'upload (ex. photo d'équipement) gardent leur propre plafond plus
+     * strict via `request.file(field, { size })`, donc ce relèvement global ne les affecte pas.
      */
-    limit: '20mb',
+    limit: '64mb',
     types: ['multipart/form-data'],
   },
 })
