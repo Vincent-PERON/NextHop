@@ -1,0 +1,10 @@
+import vine from '@vinejs/vine'
+
+export const moduleSettingsValidator = vine.compile(
+  vine
+    .object({
+      pabx_circuit_enabled: vine.boolean(),
+      fiber_circuit_enabled: vine.boolean(),
+    })
+    .toCamelCase()
+)

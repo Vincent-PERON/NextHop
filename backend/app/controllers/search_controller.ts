@@ -9,6 +9,7 @@ import PabxCircuit from '#models/pabx_circuit'
 import { escapeLike } from '#services/text'
 import { parseIp, formatIp } from '#services/ip'
 import { accessFor, scope } from '#services/access'
+import { isModuleEnabled } from '#services/modules'
 
 const TYPES = ['subnets', 'ips', 'vlans', 'sites', 'racks', 'devices', 'circuits'] as const
 type SearchType = (typeof TYPES)[number]
@@ -69,9 +70,11 @@ export default class SearchController {
       .map((t) => t.trim())
       .filter((t): t is SearchType => (TYPES as readonly string[]).includes(t))
     const wanted = new Set<SearchType>(asked.length ? asked : TYPES)
+    const pabxEnabled = await isModuleEnabled('pabx_circuit')
+    if (!pabxEnabled) wanted.delete('circuits') // module désactivé : aucune donnée, même si demandé explicitement
 
     const typeKey: Record<SearchType, string> = { subnets: 'subnet', ips: 'ip_address', vlans: 'vlan', sites: 'site', racks: 'rack', devices: 'device', circuits: 'pabx_circuit' }
-    const available = TYPES.filter((t) => access.can('view', typeKey[t]))
+    const available = TYPES.filter((t) => access.can('view', typeKey[t]) && (t !== 'circuits' || pabxEnabled))
     const out: Record<SearchType, any[]> = { subnets: [], ips: [], vlans: [], sites: [], racks: [], devices: [], circuits: [] }
     const truncated: Record<SearchType, boolean> = { subnets: false, ips: false, vlans: false, sites: false, racks: false, devices: false, circuits: false }
     const envelope = () => ({ query: q, limit: LIMIT, available, truncated, ...out })

@@ -1,18 +1,19 @@
-import { Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { Blocks, Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
-export interface NavLeaf { to: string; label: string; icon: any; perms?: Requirement[]; superuser?: boolean }
-export interface NavItem { label: string; icon: any; to?: string; children?: NavLeaf[]; perms?: Requirement[]; superuser?: boolean }
+export type ModuleKey = 'pabx_circuit' | 'fiber_circuit'
+export interface NavLeaf { to: string; label: string; icon: any; perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey }
+export interface NavItem { label: string; icon: any; to?: string; children?: NavLeaf[]; perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey }
 export interface NavSection { title: string; items: NavItem[] }
 
 export const appNav: NavSection[] = [
   { title: '', items: [
     { to: '/subnets', label: 'Adresses IP', icon: Network, perms: [['view', 'subnet']] },
     { to: '/vlans', label: 'Vlans', icon: Waypoints, perms: [['view', 'vlan']] },
-    { to: '/fiber-circuits', label: 'Liaison Fibres', icon: Zap, perms: [['view', 'fiber_circuit']] },
+    { to: '/fiber-circuits', label: 'Liaison Fibres', icon: Zap, perms: [['view', 'fiber_circuit']], moduleKey: 'fiber_circuit' },
     { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },
-    { to: '/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']] },
+    { to: '/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']], moduleKey: 'pabx_circuit' },
   ] },
   { title: 'Outils', items: [
     { to: '/tools/subnet-calculator', label: 'Calculateur de masque', icon: Calculator },
@@ -32,7 +33,12 @@ export const adminNav: NavSection[] = [
       { to: '/admin/subnets', label: 'Sous-réseaux', icon: Network, superuser: true },
       { to: '/admin/vlans', label: 'VLAN', icon: Waypoints, superuser: true },
       { to: '/admin/custom-fields', label: 'Champs personnalisés', icon: ListPlus, superuser: true },
+    ] },
+    { label: 'Import/Export', icon: Upload, superuser: true, children: [
       { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true },
+    ] },
+    { label: 'Modules', icon: Blocks, superuser: true, children: [
+      { to: '/admin/modules', label: 'Modules de l\'application', icon: Blocks, superuser: true },
     ] },
     { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
@@ -49,9 +55,11 @@ export const adminNav: NavSection[] = [
   ] },
 ]
 
-interface Gate { can: (a: string, t: string) => boolean; isSuperuser: boolean }
-const allowed = (n: { perms?: Requirement[]; superuser?: boolean }, auth: Gate) =>
-  n.superuser ? auth.isSuperuser : (n.perms ?? []).every(([a, t]) => auth.can(a, t))
+interface Gate { can: (a: string, t: string) => boolean; isSuperuser: boolean; enabledModules?: Partial<Record<ModuleKey, boolean>> }
+const allowed = (n: { perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey }, auth: Gate) => {
+  if (n.moduleKey && !(auth.enabledModules?.[n.moduleKey] ?? true)) return false
+  return n.superuser ? auth.isSuperuser : (n.perms ?? []).every(([a, t]) => auth.can(a, t))
+}
 
 /** Menu filtré selon les droits (les groupes sans entrée visible disparaissent). */
 export function visibleNav(nav: NavSection[], auth: Gate): NavSection[] {
