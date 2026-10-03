@@ -17,3 +17,7 @@ build/
 # Certificat/clé d'une PKI interne (docker-compose.yml → service web → volumes, voir Caddyfile) :
 # jamais commités.
 /certs/
+
+# Matériel commercial (grilles tarifaires, argumentaires, notes clients...) : usage interne
+# uniquement, jamais dans le dépôt public.
+/vente/
