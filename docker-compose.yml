@@ -102,6 +102,9 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data # certificats Let's Encrypt : à conserver
       - caddy-config:/config
+      # PKI interne (voir Caddyfile, bloc « PKI interne ») : certificat/clé/CA racine fournis par
+      # vous, lecture seule. Créez ./certs/ (hors dépôt git, droits restreints) puis décommentez.
+      # - ./certs:/certs:ro
     networks: [edge]
     read_only: true
     tmpfs: ["/tmp"]

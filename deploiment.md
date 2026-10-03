@@ -348,7 +348,40 @@ Si l'application n'est utilisée que depuis votre entreprise / un VPN, limitez l
 
 puis `docker compose restart web`. (Remplacez par vos plages ; `remote_ip` voit l'IP réelle du client, sans passer par un CDN.)
 
-### 9.4 Limites connues
+### 9.4 Utiliser une PKI interne au lieu de Let's Encrypt
+
+Par défaut, Caddy obtient et renouvelle automatiquement un certificat public (Let's Encrypt). Si votre
+organisation dispose de sa propre PKI (autorité de certification interne), deux options — **une seule
+à la fois** :
+
+**Option A — certificat déjà émis (la plus courante)**, quand votre PKI ne parle pas ACME (export
+manuel, Microsoft ADCS, OpenSSL interne…) :
+
+1. Placez le certificat (avec sa chaîne complète) et sa clé privée dans `./certs/` à la racine du
+   dépôt (créé par vous, jamais commité — voir `.gitignore`), par exemple `certs/fullchain.pem` et
+   `certs/privkey.pem`.
+2. Dans `docker-compose.yml`, service `web`, décommentez `- ./certs:/certs:ro`.
+3. Dans `Caddyfile`, décommentez `tls /certs/fullchain.pem /certs/privkey.pem` (bloc « PKI interne,
+   option A »), sous la ligne `{$DOMAIN} {`.
+4. `docker compose up -d --build web` (pas besoin de `DOMAIN`/`ACME_EMAIL` valides pour l'émission
+   publique, mais ces variables restent requises par le fichier `.env`).
+
+Caddy sert alors directement ce certificat et ne contacte plus Let's Encrypt pour ce domaine.
+**Pensez au renouvellement** avant son expiration : remplacez les fichiers dans `certs/` puis
+`docker compose restart web` (ou automatisez via une tâche cron côté hôte).
+
+**Option B — PKI interne qui parle ACME** (step-ca, HashiCorp Vault PKI, ADCS avec le plugin ACME…) :
+Caddy peut alors continuer à renouveler automatiquement, mais auprès de votre autorité au lieu de
+Let's Encrypt.
+
+1. Dans `Caddyfile`, bloc global (tout en haut), décommentez et adaptez `acme_ca` avec l'URL du
+   répertoire ACME de votre autorité.
+2. Si cette autorité n'est pas dans le magasin de confiance de l'image Caddy (cas courant pour une
+   PKI interne), placez son certificat racine dans `./certs/ca-interne.pem`, montez `./certs:/certs:ro`
+   comme pour l'option A, et décommentez `acme_ca_root /certs/ca-interne.pem`.
+3. `docker compose up -d --build web`, puis `docker compose logs -f web` pour vérifier l'émission.
+
+### 9.5 Limites connues
 
 - Pas d'authentification multifacteur propre à NextHop (utilisez celle de votre fournisseur SSO).
 - Une session déjà ouverte reste valable jusqu'à son expiration (2 h) ; la désactivation d'un compte, elle, est immédiate.

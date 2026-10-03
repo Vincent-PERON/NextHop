@@ -1,12 +1,26 @@
-# Reverse proxy NextHop : HTTPS automatique (Let's Encrypt), interface statique, relais de /api vers l'API.
+# Reverse proxy NextHop : HTTPS automatique (Let's Encrypt par défaut), interface statique, relais de /api vers l'API.
 {
 	email {$ACME_EMAIL}
 	# pas de télémétrie ni d'API d'administration exposée
 	admin off
+
+	# --- PKI interne, option B : autorité qui parle ACME (step-ca, HashiCorp Vault PKI, ADCS + plugin
+	# ACME…) à la place de Let's Encrypt. Décommentez et adaptez ; `acme_ca_root` n'est nécessaire que
+	# si cette autorité n'est pas déjà dans le magasin de confiance système de l'image Caddy (cas
+	# courant pour une PKI interne) — montez son certificat racine, voir docker-compose.yml → service
+	# web → volumes (`./certs:/certs:ro`).
+	# acme_ca https://ca.interne.exemple/acme/acme/directory
+	# acme_ca_root /certs/ca-interne.pem
 }
 
 {$DOMAIN} {
 	encode zstd gzip
+
+	# --- PKI interne, option A (la plus courante) : certificat déjà émis par votre PKI interne
+	# (export manuel, ADCS, OpenSSL interne…), au lieu du HTTPS automatique Let's Encrypt. Décommentez
+	# la ligne suivante et montez les fichiers (voir docker-compose.yml → service web → volumes) ;
+	# incompatible avec l'option B ci-dessus (une seule des deux à la fois).
+	# tls /certs/fullchain.pem /certs/privkey.pem
 
 	# En-têtes de sécurité communs
 	header {
