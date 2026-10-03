@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, LogOut, Menu, Search, Settings, UserRound, X } from 'lucide-vue-next'
+import { ArrowLeft, ChevronDown, ChevronRight, LogOut, Menu, Search, Settings, UserRound, X } from 'lucide-vue-next'
 import { useAuth } from '@/stores/auth'
 import { useModules } from '@/stores/modules'
 import ToastHost from '@/components/ToastHost.vue'
@@ -16,7 +16,7 @@ const route = useRoute()
 const isAdmin = computed(() => route.path.startsWith('/admin'))
 
 // Menus filtrés selon les droits : on ne montre que ce que le serveur laissera ouvrir
-const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser, enabledModules: modules.enabledModules }))
+const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser, enabledModules: modules.enabledModules, ldapSsoLicensed: modules.ldapSsoLicensed, modulesLicensed: modules.licensed }))
 const nav = computed(() => visibleNav(isAdmin.value ? adminNav : appNav, gate.value))
 const adminEntry = computed(() => adminHome(gate.value))
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
@@ -129,8 +129,6 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
         </form>
 
         <div class="ml-auto flex items-center gap-2">
-          <RouterLink v-if="auth.isSuperuser" to="/admin/audit" class="relative rounded-full p-2 text-slate-700 hover:bg-surface" title="Journal d'audit" aria-label="Journal d'audit"><Bell :size="20" /></RouterLink>
-
           <div ref="menuRoot" class="relative">
             <button class="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
               <span class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 font-mono text-xs font-semibold text-paper">{{ initials }}</span>

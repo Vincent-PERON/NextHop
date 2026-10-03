@@ -10,5 +10,9 @@ node ace migration:run --force
 echo "[nexthop] compte administrateur initial…"
 node ace db:seed --files database/seeders/admin_seeder.js
 
+# Rôles d'équipement/baie par défaut : ne recrée jamais un rôle déjà présent (par nom).
+echo "[nexthop] rôles par défaut…"
+node ace db:seed --files database/seeders/default_roles_seeder.js
+
 echo "[nexthop] démarrage du serveur sur ${HOST}:${PORT}"
 exec node bin/server.js

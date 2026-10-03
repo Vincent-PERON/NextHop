@@ -8,6 +8,7 @@ export default class ModuleSetting extends BaseModel {
   @column({ isPrimary: true }) declare id: number
   @column({ consume: (v) => Boolean(v) }) declare pabxCircuitEnabled: boolean
   @column({ consume: (v) => Boolean(v) }) declare fiberCircuitEnabled: boolean
+  @column({ consume: (v) => Boolean(v) }) declare phpipamImportEnabled: boolean
   @column.dateTime({ autoCreate: true }) declare createdAt: DateTime
   @column.dateTime({ autoCreate: true, autoUpdate: true }) declare updatedAt: DateTime | null
 }

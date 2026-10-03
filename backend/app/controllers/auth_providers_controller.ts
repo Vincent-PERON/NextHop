@@ -7,6 +7,7 @@ import { audit, diffOf } from '#services/audit'
 import { unprocessable } from '#exceptions/unprocessable'
 import { ldapTest } from '#services/ldap_service'
 import { oidcDiscoveryTest, redirectUri, type OidcType } from '#services/oidc_service'
+import { hasFeature } from '#services/license'
 
 const DEFAULTS: Record<ProviderType, { label: string; config: ProviderConfig }> = {
   ldap: {
@@ -33,12 +34,13 @@ function normalizePublicUrl(raw: string): string {
   return u.origin
 }
 
-function present(type: ProviderType, p: AuthProvider | null) {
+function present(type: ProviderType, p: AuthProvider | null, licensed: boolean) {
   const d = DEFAULTS[type]
   const config = (p?.config ?? d.config) as ProviderConfig
   const oidcUrl = type !== 'ldap' && (config as { public_url: string }).public_url
   return {
     type,
+    licensed,
     configured: !!p,
     enabled: p?.enabled ?? false,
     label: p?.label ?? d.label,
@@ -55,12 +57,14 @@ function present(type: ProviderType, p: AuthProvider | null) {
 export default class AuthProvidersController {
   async index() {
     const rows = await AuthProvider.all()
-    return PROVIDER_TYPES.map((t) => present(t, rows.find((r) => r.type === t) ?? null))
+    const licensed = await hasFeature('ldap_sso')
+    return PROVIDER_TYPES.map((t) => present(t, rows.find((r) => r.type === t) ?? null, licensed))
   }
 
   async update(ctx: HttpContext) {
     const type = ctx.params.type as string
     if (!isType(type)) return ctx.response.notFound({ message: 'Fournisseur inconnu.' })
+    if (!(await hasFeature('ldap_sso'))) return unprocessable('Licence requise pour configurer la connexion LDAP/SSO.')
     const validator: any = type === 'ldap' ? ldapProviderValidator : type === 'microsoft' ? microsoftProviderValidator : googleProviderValidator
     const payload: any = await ctx.request.validateUsing(validator)
     const config = { ...payload.config }
@@ -90,22 +94,23 @@ export default class AuthProvidersController {
     else if (typeof payload.secret === 'string') secretEnc = encryption.encrypt(payload.secret)
     if (payload.enabled && !secretEnc) return unprocessable(type === 'ldap' ? 'Le mot de passe du compte de service est requis pour activer ce fournisseur.' : 'Le secret client est requis pour activer ce fournisseur.')
 
-    const before = existing ? { ...present(type, existing), has_secret: undefined } : null
+    const before = existing ? { ...present(type, existing, true), has_secret: undefined } : null
     const values = { type, enabled: payload.enabled, label: payload.label, config, secretEnc, autoCreate: payload.auto_create, defaultGroupId: payload.default_group_id ?? null }
     const row = existing ? existing.merge(values) : new AuthProvider().fill(values)
     await row.save()
 
-    const after = { ...present(type, row), has_secret: undefined }
+    const after = { ...present(type, row, true), has_secret: undefined }
     const diff = before ? diffOf(before as Record<string, unknown>, after as Record<string, unknown>) : {}
     if (payload.secret !== undefined) diff.secret_changed = [false, true]
     await audit(ctx, existing ? 'update' : 'create', 'auth_provider', row.id, existing ? { label: type, diff } : { label: type, values: { enabled: row.enabled, label: row.label, auto_create: row.autoCreate } })
-    return present(type, row)
+    return present(type, row, true)
   }
 
   /** Vérifie l'enregistrement courant (à enregistrer d'abord) ; ne crée aucun compte. */
   async test(ctx: HttpContext) {
     const type = ctx.params.type as string
     if (!isType(type)) return ctx.response.notFound({ message: 'Fournisseur inconnu.' })
+    if (!(await hasFeature('ldap_sso'))) return unprocessable('Licence requise pour configurer la connexion LDAP/SSO.')
     const { username } = await ctx.request.validateUsing(providerTestValidator)
     const row = await AuthProvider.query().where('type', type).first()
     if (!row) return unprocessable("Enregistrez d'abord la configuration avant de la tester.")

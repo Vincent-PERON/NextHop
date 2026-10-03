@@ -140,9 +140,9 @@ async function remove() {
       </div>
       <UsageBar :percent="subnet.usage.percent" :label="`${subnet.usage.percent.toFixed(1)} %`" />
       <dl class="mt-3 grid grid-cols-3 gap-3 text-sm">
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP utilisées</dt><dd class="text-base font-semibold text-slate-800">{{ nf(subnet.usage.used) }}</dd></div>
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP libres</dt><dd class="text-base font-semibold text-green-700">{{ nf(subnet.usage.free) }}</dd></div>
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">Utilisation</dt><dd class="text-base font-semibold text-brand-700">{{ subnet.usage.percent.toFixed(1) }} %</dd></div>
+        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP utilisées</dt><dd class="text-sm font-semibold text-slate-800">{{ nf(subnet.usage.used) }}</dd></div>
+        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP libres</dt><dd class="text-sm font-semibold text-green-700">{{ nf(subnet.usage.free) }}</dd></div>
+        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">Utilisation</dt><dd class="text-sm font-semibold text-brand-700">{{ subnet.usage.percent.toFixed(1) }} %</dd></div>
       </dl>
       <dl class="mt-3 grid gap-x-8 gap-y-1 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
         <div class="flex gap-2"><dt class="w-24 text-slate-500">Passerelle</dt><dd class="font-mono">{{ subnet.gateway ?? '—' }}</dd></div>

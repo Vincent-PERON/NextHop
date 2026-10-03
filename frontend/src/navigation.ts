@@ -1,10 +1,10 @@
-import { Blocks, Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { BadgeCheck, Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
-export type ModuleKey = 'pabx_circuit' | 'fiber_circuit'
-export interface NavLeaf { to: string; label: string; icon: any; perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey }
-export interface NavItem { label: string; icon: any; to?: string; children?: NavLeaf[]; perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey }
+export type ModuleKey = 'pabx_circuit' | 'fiber_circuit' | 'phpipam_import'
+export interface NavLeaf { to: string; label: string; icon: any; perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey; requiresLdapSso?: boolean }
+export interface NavItem { label: string; icon: any; to?: string; children?: NavLeaf[]; perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey; requiresLdapSso?: boolean }
 export interface NavSection { title: string; items: NavItem[] }
 
 export const appNav: NavSection[] = [
@@ -25,7 +25,7 @@ export const appNav: NavSection[] = [
 export const adminNav: NavSection[] = [
   { title: 'Administration', items: [
     { label: 'Paramètres généraux', icon: SlidersHorizontal, superuser: true, children: [
-      { to: '/admin/auth', label: 'Connexion (LDAP / SSO)', icon: KeyRound, superuser: true },
+      { to: '/admin/auth', label: 'Connexion (LDAP / SSO)', icon: KeyRound, superuser: true, requiresLdapSso: true },
       { to: '/admin/email', label: 'Paramètres e-mails', icon: Mail, superuser: true },
     ] },
     { label: 'IPAM', icon: Network, superuser: true, children: [
@@ -35,11 +35,9 @@ export const adminNav: NavSection[] = [
       { to: '/admin/custom-fields', label: 'Champs personnalisés', icon: ListPlus, superuser: true },
     ] },
     { label: 'Import/Export', icon: Upload, superuser: true, children: [
-      { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true },
+      { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
     ] },
-    { label: 'Modules', icon: Blocks, superuser: true, children: [
-      { to: '/admin/modules', label: 'Modules de l\'application', icon: Blocks, superuser: true },
-    ] },
+    { to: '/admin/license', label: 'Licence & Modules', icon: BadgeCheck, superuser: true },
     { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
       { to: '/admin/racks/device-types', label: "Types d'équipement", icon: Boxes, superuser: true },
@@ -55,9 +53,10 @@ export const adminNav: NavSection[] = [
   ] },
 ]
 
-interface Gate { can: (a: string, t: string) => boolean; isSuperuser: boolean; enabledModules?: Partial<Record<ModuleKey, boolean>> }
-const allowed = (n: { perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey }, auth: Gate) => {
+interface Gate { can: (a: string, t: string) => boolean; isSuperuser: boolean; enabledModules?: Partial<Record<ModuleKey, boolean>>; ldapSsoLicensed?: boolean }
+const allowed = (n: { perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey; requiresLdapSso?: boolean }, auth: Gate) => {
   if (n.moduleKey && !(auth.enabledModules?.[n.moduleKey] ?? true)) return false
+  if (n.requiresLdapSso && !(auth.ldapSsoLicensed ?? true)) return false
   return n.superuser ? auth.isSuperuser : (n.perms ?? []).every(([a, t]) => auth.can(a, t))
 }
 

@@ -5,17 +5,28 @@ import type { ModuleKey } from '@/navigation'
 interface ModuleFlags {
   pabx_circuit_enabled: boolean
   fiber_circuit_enabled: boolean
+  phpipam_import_enabled: boolean
+  licensed: boolean
+  ldap_sso_licensed: boolean
 }
 
-const DEFAULT_FLAGS: ModuleFlags = { pabx_circuit_enabled: false, fiber_circuit_enabled: false }
+const DEFAULT_FLAGS: ModuleFlags = { pabx_circuit_enabled: false, fiber_circuit_enabled: false, phpipam_import_enabled: false, licensed: false, ldap_sso_licensed: false }
 
-/** Modules optionnels (Administration → Modules) : masqués dans la navigation quand désactivés. */
+/** Modules optionnels (Administration → Licence & Modules) : masqués dans la navigation quand désactivés ou sans licence. */
 export const useModules = defineStore('modules', {
   state: () => ({ flags: { ...DEFAULT_FLAGS }, ready: false }),
   getters: {
-    pabxEnabled: (s) => s.flags.pabx_circuit_enabled,
-    fiberEnabled: (s) => s.flags.fiber_circuit_enabled,
-    enabledModules: (s): Record<ModuleKey, boolean> => ({ pabx_circuit: s.flags.pabx_circuit_enabled, fiber_circuit: s.flags.fiber_circuit_enabled }),
+    licensed: (s) => s.flags.licensed,
+    ldapSsoLicensed: (s) => s.flags.ldap_sso_licensed,
+    // Effectif = réglage enregistré ET licence valide : c'est ce qui conditionne la navigation.
+    pabxEnabled: (s) => s.flags.pabx_circuit_enabled && s.flags.licensed,
+    fiberEnabled: (s) => s.flags.fiber_circuit_enabled && s.flags.licensed,
+    phpipamImportEnabled: (s) => s.flags.phpipam_import_enabled && s.flags.licensed,
+    enabledModules: (s): Record<ModuleKey, boolean> => ({
+      pabx_circuit: s.flags.pabx_circuit_enabled && s.flags.licensed,
+      fiber_circuit: s.flags.fiber_circuit_enabled && s.flags.licensed,
+      phpipam_import: s.flags.phpipam_import_enabled && s.flags.licensed,
+    }),
   },
   actions: {
     async init() {
