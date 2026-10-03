@@ -45,7 +45,7 @@ watch(() => props.rows, () => (page.value = 1))
 
 <template>
   <section class="mb-8" :aria-label="title">
-    <h2 class="mb-2 border-b border-slate-200 pb-2 text-lg font-bold text-slate-800">{{ title }} <span class="text-sm font-normal text-slate-500">({{ rows.length }})</span></h2>
+    <h2 class="mb-2 border-b border-slate-200 pb-2 text-base font-bold text-slate-800">{{ title }} <span class="text-sm font-normal text-slate-500">({{ rows.length }})</span></h2>
     <p v-if="truncated" class="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
       Résultats limités aux {{ limit }} premiers : affinez la recherche pour voir la suite.
     </p>

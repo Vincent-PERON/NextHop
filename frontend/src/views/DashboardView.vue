@@ -48,14 +48,14 @@ const tiles = [
       >
         <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-100 text-slate-900"><component :is="t.icon" :size="26" /></span>
         <span>
-          <span class="block text-sm font-semibold text-slate-500">{{ t.label }}</span>
-          <span class="block text-3xl font-bold text-slate-900">{{ stats.counts[t.key] }}</span>
+          <span class="block text-xs font-semibold text-slate-500">{{ t.label }}</span>
+          <span class="block text-xl font-bold text-slate-900">{{ stats.counts[t.key] }}</span>
         </span>
       </component>
     </div>
 
     <div v-if="auth.can('view', 'subnet')" class="card">
-      <h2 class="border-b border-slate-200 px-6 py-4 text-lg font-bold">Sous-réseaux les plus utilisés</h2>
+      <h2 class="border-b border-slate-200 px-6 py-4 text-sm font-bold">Sous-réseaux les plus utilisés</h2>
       <p v-if="!stats.top_subnets.length" class="p-6 text-sm text-slate-500">Aucune adresse enregistrée pour l'instant.</p>
       <ul class="divide-y divide-slate-100">
         <li v-for="s in stats.top_subnets" :key="s.id" class="grid grid-cols-1 items-center gap-1 px-6 py-3 sm:grid-cols-[14rem_1fr] sm:gap-3">
@@ -66,7 +66,7 @@ const tiles = [
     </div>
 
     <div v-if="auth.isSuperuser" class="card">
-      <h2 class="flex items-center justify-between border-b border-slate-200 px-6 py-4 text-lg font-bold">
+      <h2 class="flex items-center justify-between border-b border-slate-200 px-6 py-4 text-sm font-bold">
         Journal des modifications
         <RouterLink to="/admin/audit" class="text-sm font-medium text-brand-600 hover:underline">Tout voir</RouterLink>
       </h2>

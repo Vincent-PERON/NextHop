@@ -5,6 +5,7 @@ export const moduleSettingsValidator = vine.compile(
     .object({
       pabx_circuit_enabled: vine.boolean(),
       fiber_circuit_enabled: vine.boolean(),
+      phpipam_import_enabled: vine.boolean(),
     })
     .toCamelCase()
 )

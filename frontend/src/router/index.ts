@@ -35,8 +35,9 @@ const router = createRouter({
         { path: 'admin/subnets', name: 'admin-subnets', component: () => import('@/views/admin/SubnetsAdminView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/vlans', name: 'admin-vlans', component: () => import('@/views/admin/VlansView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/custom-fields', name: 'admin-custom-fields', component: () => import('@/views/admin/CustomFieldsView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
-        { path: 'admin/phpipam-import', name: 'admin-phpipam-import', component: () => import('@/views/admin/PhpIpamImportView.vue'), meta: { section: ['Administration', 'Import/Export'], superuser: true } },
-        { path: 'admin/modules', name: 'admin-modules', component: () => import('@/views/admin/ModulesView.vue'), meta: { section: ['Administration', 'Modules'], superuser: true } },
+        { path: 'admin/phpipam-import', name: 'admin-phpipam-import', component: () => import('@/views/admin/PhpIpamImportView.vue'), meta: { section: ['Administration', 'Import/Export'], superuser: true, module: 'phpipam_import' } },
+        { path: 'admin/license', name: 'admin-license', component: () => import('@/views/admin/LicenseView.vue'), meta: { section: 'Administration', superuser: true } },
+        { path: 'admin/modules', redirect: '/admin/license' },
         { path: 'admin/racks', redirect: '/admin/racks/devices' },
         { path: 'admin/racks/devices', name: 'admin-devices', component: () => import('@/views/DevicesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },
         { path: 'admin/racks/device-types', name: 'admin-device-types', component: () => import('@/views/DeviceTypesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },
@@ -97,7 +98,7 @@ declare module 'vue-router' {
     /** droits requis : toutes les paires [action, type] */
     perms?: [action: string, type: string][]
     superuser?: boolean
-    /** Page d'un module optionnel (Administration → Modules) : masquée/refusée si désactivé. */
+    /** Page d'un module optionnel (Administration → Licence & Modules) : masquée/refusée si désactivé ou sans licence. */
     module?: ModuleKey
   }
 }

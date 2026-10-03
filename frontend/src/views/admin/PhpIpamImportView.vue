@@ -146,7 +146,7 @@ function startOver() {
       <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div v-for="(v, k) in report.counts" :key="k" class="rounded bg-slate-50 px-3 py-2">
           <dt class="text-xs uppercase text-slate-400">{{ countLabels[k] ?? k }}</dt>
-          <dd class="text-base font-semibold text-slate-800">{{ v }}</dd>
+          <dd class="text-sm font-semibold text-slate-800">{{ v }}</dd>
         </div>
       </div>
       <p v-if="report.ignored_tables.length" class="mt-3 text-xs text-slate-400">Tables ignorées (hors périmètre) : {{ report.ignored_tables.join(', ') }}</p>
@@ -220,7 +220,7 @@ function startOver() {
       <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div v-for="(v, k) in result.counts" :key="k" class="rounded bg-slate-50 px-3 py-2">
           <dt class="text-xs uppercase text-slate-400">{{ countLabels[k] ?? k }}</dt>
-          <dd class="text-base font-semibold text-slate-800">{{ v }}</dd>
+          <dd class="text-sm font-semibold text-slate-800">{{ v }}</dd>
         </div>
       </div>
     </div>

@@ -109,7 +109,7 @@ async function sendTest() {
 
     <section class="card p-6">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-bold">Serveur SMTP</h2>
+        <h2 class="text-base font-bold">Serveur SMTP</h2>
         <label class="flex cursor-pointer items-center gap-3 text-sm font-semibold text-slate-700">
           <button type="button" role="switch" :aria-checked="form.enabled" aria-label="Activer l'envoi d'e-mails" class="relative h-6 w-11 rounded-full transition-colors" :class="form.enabled ? 'bg-slate-900' : 'bg-slate-300'" @click="form.enabled = !form.enabled">
             <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-surface transition-transform" :class="form.enabled ? 'translate-x-5' : ''" />
@@ -141,7 +141,7 @@ async function sendTest() {
     </section>
 
     <section class="card p-6">
-      <h2 class="mb-4 text-lg font-bold">Compte SMTP</h2>
+      <h2 class="mb-4 text-base font-bold">Compte SMTP</h2>
       <div class="grid gap-4 md:grid-cols-2">
         <div>
           <label class="label" for="username">Identifiant</label>
@@ -173,7 +173,7 @@ async function sendTest() {
   </form>
 
   <section class="card mt-5 p-6">
-    <h2 class="mb-1 text-lg font-bold">E-mail de test</h2>
+    <h2 class="mb-1 text-base font-bold">E-mail de test</h2>
     <p class="mb-4 text-sm text-slate-600">Envoie un message avec la configuration <b>enregistrée</b> (enregistrez d'abord vos modifications).</p>
     <form class="flex flex-wrap items-end gap-3" @submit.prevent="sendTest">
       <div class="min-w-64 flex-1">
