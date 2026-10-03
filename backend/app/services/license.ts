@@ -25,7 +25,10 @@ const AES_KEY_HEX = '607b96e0fd60ea7338c52a9c26577bb2622da969f569a43fb33cb95aa20
 const PUBLIC_KEY = createPublicKey(PUBLIC_KEY_PEM)
 const AES_KEY = Buffer.from(AES_KEY_HEX, 'hex')
 
-export const LICENSE_FEATURES = ['modules', 'ldap_sso'] as const
+// `phpipam_import` est distinct de `modules` : permet de vendre l'import phpIPAM à l'acte (usage
+// unique, migration) sans débloquer les autres modules (PABX, Fibre). `modules` reste suffisant
+// pour couvrir aussi l'import — voir #services/modules (phpipamImportLicensed).
+export const LICENSE_FEATURES = ['modules', 'ldap_sso', 'phpipam_import'] as const
 export type LicenseFeature = (typeof LICENSE_FEATURES)[number]
 
 export interface LicensePayload {

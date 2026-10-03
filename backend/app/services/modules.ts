@@ -14,12 +14,23 @@ export async function moduleFlags(): Promise<Record<ModuleKey, boolean>> {
   }
 }
 
+/** Licence couvrant le bloc générique « modules » (PABX, Fibre, et Import phpIPAM par défaut). */
 export async function modulesLicensed(): Promise<boolean> {
   return hasFeature('modules')
 }
 
+/** L'import phpIPAM peut aussi être licencié seul (vente à l'acte), sans débloquer PABX/Fibre. */
+export async function phpipamImportLicensed(): Promise<boolean> {
+  if (await modulesLicensed()) return true
+  return hasFeature('phpipam_import')
+}
+
+function licensedFor(key: ModuleKey): Promise<boolean> {
+  return key === 'phpipam_import' ? phpipamImportLicensed() : modulesLicensed()
+}
+
 /** État effectif (réglage ET licence) : c'est celui-ci qui doit conditionner tout accès réel. */
 export async function isModuleEnabled(key: ModuleKey): Promise<boolean> {
-  if (!(await modulesLicensed())) return false
+  if (!(await licensedFor(key))) return false
   return (await moduleFlags())[key]
 }

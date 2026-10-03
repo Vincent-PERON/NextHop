@@ -9,7 +9,7 @@ import { confirmDialog, toast } from '@/composables/useUi'
 interface LicensePayload { id: string; customerName: string; features: string[]; issuedAt: string; expiresAt: string }
 interface LicenseStatus { present: boolean; valid: boolean; expired: boolean; reason?: string; payload?: LicensePayload }
 
-const featureLabels: Record<string, string> = { modules: 'Modules optionnels', ldap_sso: 'Connexion LDAP/SSO' }
+const featureLabels: Record<string, string> = { modules: 'Modules optionnels', ldap_sso: 'Connexion LDAP/SSO', phpipam_import: 'Import phpIPAM (à l\'acte)' }
 
 const modules = useModules()
 const status = ref<LicenseStatus | null>(null)
@@ -144,12 +144,13 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'n
         <label class="flex items-center justify-between gap-3 py-3 last:pb-0">
           <span>
             <span class="block font-semibold text-slate-800">Import phpIPAM</span>
-            <span class="block text-sm text-slate-500">Écran d'import de données depuis une base phpIPAM.</span>
+            <span class="block text-sm text-slate-500">Écran d'import de données depuis une base phpIPAM. Licenciable seul (à l'acte) ou via la licence « modules ».</span>
           </span>
-          <input type="checkbox" class="h-5 w-5 rounded border-slate-300" :checked="modules.flags.phpipam_import_enabled" :disabled="savingModule || !modules.licensed" @change="toggleModule('phpipam_import_enabled', ($event.target as HTMLInputElement).checked)" />
+          <input type="checkbox" class="h-5 w-5 rounded border-slate-300" :checked="modules.flags.phpipam_import_enabled" :disabled="savingModule || !modules.phpipamImportLicensed" @change="toggleModule('phpipam_import_enabled', ($event.target as HTMLInputElement).checked)" />
         </label>
       </div>
-      <p v-if="!modules.licensed" class="mt-3 text-sm text-amber-700">Aucune licence valide : les modules restent inactifs quel que soit le réglage ci-dessus.</p>
+      <p v-if="!modules.licensed" class="mt-3 text-sm text-amber-700">Aucune licence « modules » valide : PABX et Liaison fibre restent inactifs quel que soit le réglage ci-dessus.</p>
+      <p v-if="!modules.phpipamImportLicensed" class="mt-1 text-sm text-amber-700">Aucune licence (ni « modules » ni « import phpIPAM ») : l'import phpIPAM reste inactif.</p>
       <p v-if="moduleError" class="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ moduleError }}</p>
     </div>
   </div>
