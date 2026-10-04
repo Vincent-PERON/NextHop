@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node bin/server.js",
     "build": "node ace build",
+    "build:protected": "node ace build && node scripts/protect-build.mjs",
     "dev": "node ace serve --hmr",
     "test": "node ace test",
     "lint": "eslint .",
@@ -46,6 +47,7 @@
     "@types/net-snmp": "^3.23.0",
     "@types/node": "^22.15.18",
     "@types/nodemailer": "8.0.2",
+    "esbuild": "0.28.2",
     "eslint": "^9.26.0",
     "hot-hook": "^0.4.0",
     "jose": "6.2.12",
@@ -64,6 +66,7 @@
     "@adonisjs/shield": "^8.2.0",
     "@vinejs/vine": "^3.0.1",
     "argon2": "^0.44.0",
+    "bytenode": "1.7.0",
     "ldapts": "9.2.0",
     "luxon": "^3.7.2",
     "mysql2": "^3.24.4",

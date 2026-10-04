@@ -12,7 +12,7 @@ export default class LicenseController {
 
   async activate(ctx: HttpContext) {
     const { license } = await ctx.request.validateUsing(activateLicenseValidator)
-    const result = verifyRaw(license)
+    const result = await verifyRaw(license)
     if (!result.valid) return unprocessable(result.reason)
 
     const existing = await License.find(1)

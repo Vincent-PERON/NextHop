@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Upload } from 'lucide-vue-next'
+import { Copy, Upload } from 'lucide-vue-next'
 import { api, ApiError } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import { useModules } from '@/stores/modules'
 import { confirmDialog, toast } from '@/composables/useUi'
 
-interface LicensePayload { id: string; customerName: string; features: string[]; issuedAt: string; expiresAt: string }
-interface LicenseStatus { present: boolean; valid: boolean; expired: boolean; reason?: string; payload?: LicensePayload }
+interface LicensePayload { id: string; customerName: string; features: string[]; issuedAt: string; expiresAt: string; instanceId?: string }
+interface LicenseStatus { instanceId: string; present: boolean; valid: boolean; expired: boolean; reason?: string; payload?: LicensePayload }
 
 const featureLabels: Record<string, string> = { modules: 'Modules optionnels', ldap_sso: 'Connexion LDAP/SSO', phpipam_import: 'Import phpIPAM (à l\'acte)' }
 
@@ -83,6 +83,16 @@ async function toggleModule(field: 'pabx_circuit_enabled' | 'fiber_circuit_enabl
   }
 }
 
+async function copyInstanceId() {
+  if (!status.value) return
+  try {
+    await navigator.clipboard.writeText(status.value.instanceId)
+    toast('Identifiant copié.')
+  } catch {
+    toast('Copie impossible : sélectionnez l\'identifiant manuellement.')
+  }
+}
+
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 </script>
 
@@ -90,6 +100,15 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'n
   <PageHeader title="Licence & Modules" subtitle="Les modules optionnels et la connexion LDAP/SSO ne sont actifs qu'avec une licence valide." />
 
   <div v-if="!loading" class="space-y-4">
+    <div v-if="status" class="card max-w-2xl p-4">
+      <h2 class="text-sm font-semibold">Identifiant de cette installation</h2>
+      <p class="mt-1 text-sm text-slate-500">Communiquez-le à l'éditeur pour obtenir une licence liée à cette installation : elle ne fonctionnera pas ailleurs.</p>
+      <div class="mt-2 flex items-center gap-2">
+        <code class="select-all rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{{ status.instanceId }}</code>
+        <button type="button" class="btn-default btn-sm" @click="copyInstanceId"><Copy :size="14" /> Copier</button>
+      </div>
+    </div>
+
     <div v-if="status?.payload" class="card max-w-2xl p-4">
       <table class="w-full text-sm">
         <tbody class="divide-y divide-slate-100">
@@ -97,6 +116,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'n
           <tr><th class="py-1.5 text-left text-slate-500">Fonctionnalités</th><td class="py-1.5">{{ status.payload.features.map((f) => featureLabels[f] ?? f).join(', ') || '—' }}</td></tr>
           <tr><th class="py-1.5 text-left text-slate-500">Émise le</th><td class="py-1.5">{{ fmt(status.payload.issuedAt) }}</td></tr>
           <tr><th class="py-1.5 text-left text-slate-500">Expire le</th><td class="py-1.5">{{ fmt(status.payload.expiresAt) }}</td></tr>
+          <tr><th class="py-1.5 text-left text-slate-500">Installation</th><td class="py-1.5">{{ status.payload.instanceId ? 'Licence liée à cette installation' : 'Licence non liée' }}</td></tr>
           <tr><th class="py-1.5 text-left text-slate-500">Identifiant</th><td class="py-1.5 font-mono text-xs text-slate-500">{{ status.payload.id }}</td></tr>
           <tr>
             <th class="py-1.5 text-left text-slate-500">État</th>

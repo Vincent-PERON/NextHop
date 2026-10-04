@@ -8,7 +8,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build \
+    # garde-fou : aucune sourcemap ne doit être livrée
+    && ! find dist -name '*.map' | grep -q .
 
 FROM ${CADDY_IMAGE} AS runtime
 COPY --from=build /app/dist /srv
