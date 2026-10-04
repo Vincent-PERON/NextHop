@@ -2,11 +2,11 @@ import type { HttpContext } from '@adonisjs/core/http'
 import ModuleSetting from '#models/module_setting'
 import { moduleSettingsValidator } from '#validators/modules'
 import { audit, diffOf } from '#services/audit'
-import { modulesLicensed, phpipamImportLicensed } from '#services/modules'
+import { modulesLicensed, phpipamImportLicensed, rackInspectionLicensed } from '#services/modules'
 import { hasFeature } from '#services/license'
 import { unprocessable } from '#exceptions/unprocessable'
 
-const DEFAULT_FLAGS = { pabx_circuit_enabled: false, fiber_circuit_enabled: false, phpipam_import_enabled: false }
+const DEFAULT_FLAGS = { pabx_circuit_enabled: false, fiber_circuit_enabled: false, phpipam_import_enabled: false, rack_inspection_enabled: false }
 
 export default class ModulesController {
   /** Accessible à tout utilisateur authentifié : la navigation en a besoin pour masquer un module (ou la connexion LDAP/SSO) sans licence. */
@@ -18,6 +18,7 @@ export default class ModulesController {
       licensed: await modulesLicensed(),
       phpipam_import_licensed: await phpipamImportLicensed(),
       ldap_sso_licensed: await hasFeature('ldap_sso'),
+      rack_inspection_licensed: await rackInspectionLicensed(),
     }
   }
 
@@ -30,6 +31,9 @@ export default class ModulesController {
     if (payload.phpipamImportEnabled && !(await phpipamImportLicensed())) {
       return unprocessable('Licence requise pour activer un module.')
     }
+    if (payload.rackInspectionEnabled && !(await rackInspectionLicensed())) {
+      return unprocessable('Licence requise pour activer un module.')
+    }
     const existing = await ModuleSetting.find(1)
     const before = existing?.serialize() ?? DEFAULT_FLAGS
     const row = existing ?? new ModuleSetting()
@@ -37,6 +41,11 @@ export default class ModulesController {
     row.id = 1
     await row.save()
     await audit(ctx, existing ? 'update' : 'create', 'module_settings', 1, { label: 'modules', diff: diffOf(before, row.serialize()) })
-    return { ...row.serialize(), licensed: await modulesLicensed(), phpipam_import_licensed: await phpipamImportLicensed() }
+    return {
+      ...row.serialize(),
+      licensed: await modulesLicensed(),
+      phpipam_import_licensed: await phpipamImportLicensed(),
+      rack_inspection_licensed: await rackInspectionLicensed(),
+    }
   }
 }

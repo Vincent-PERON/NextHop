@@ -9,7 +9,7 @@ const sections = computed<string[]>(() => {
   const m = route.meta.section as string | string[] | undefined
   return m ? (Array.isArray(m) ? m : [m]) : []
 })
-const home = computed(() => (route.path.startsWith('/admin') ? '/admin/sites' : '/'))
+const home = computed(() => (route.path.startsWith('/admin') ? '/admin' : '/'))
 void props
 </script>
 

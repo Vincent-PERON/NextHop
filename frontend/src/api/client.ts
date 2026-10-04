@@ -60,11 +60,12 @@ export async function request<T = any>(method: string, path: string, body?: unkn
 }
 
 /** Envoi d'un fichier (multipart) : le navigateur pose lui-même le Content-Type (avec sa frontière), il ne faut pas le fixer à la main. */
-export async function uploadFile<T = any>(method: 'POST' | 'PUT', path: string, file: File, fieldName = 'file'): Promise<T> {
+export async function uploadFile<T = any>(method: 'POST' | 'PUT', path: string, file: File, fieldName = 'file', fields: Record<string, string> = {}): Promise<T> {
   await ensureXsrf()
   const url = new URL('/api' + path, window.location.origin)
   const form = new FormData()
   form.append(fieldName, file)
+  for (const [k, v] of Object.entries(fields)) form.append(k, v)
   const res = await fetch(url, { method, headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken() }, credentials: 'same-origin', body: form })
   return toResult<T>(res, path)
 }

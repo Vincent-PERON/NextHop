@@ -6,7 +6,7 @@ import { useAuth } from '@/stores/auth'
 import { useModules } from '@/stores/modules'
 import ToastHost from '@/components/ToastHost.vue'
 import AppLogo from '@/components/AppLogo.vue'
-import { adminHome, adminNav, appNav, visibleNav, type NavItem } from '@/navigation'
+import { adminNav, appNav, visibleNav, type NavItem } from '@/navigation'
 
 const auth = useAuth()
 const modules = useModules()
@@ -18,7 +18,7 @@ const isAdmin = computed(() => route.path.startsWith('/admin'))
 // Menus filtrés selon les droits : on ne montre que ce que le serveur laissera ouvrir
 const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser, enabledModules: modules.enabledModules, ldapSsoLicensed: modules.ldapSsoLicensed, modulesLicensed: modules.licensed }))
 const nav = computed(() => visibleNav(isAdmin.value ? adminNav : appNav, gate.value))
-const adminEntry = computed(() => adminHome(gate.value))
+const adminEntry = computed(() => (gate.value.isSuperuser ? '/admin' : null))
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
 
 // Menus déroulants : ouverts d'office quand la page courante est dans le groupe, sinon selon le choix de l'utilisateur

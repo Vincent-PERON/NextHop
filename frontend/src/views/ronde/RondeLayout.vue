@@ -1,0 +1,47 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { RouterView } from 'vue-router'
+import { LogOut, RefreshCw } from 'lucide-vue-next'
+import AppLogo from '@/components/AppLogo.vue'
+import { useAuth } from '@/stores/auth'
+import { pendingOpsCount, refreshPendingOpsCount } from '@/offline/state'
+import { syncPendingOps } from '@/offline/sync'
+import { toast } from '@/composables/useUi'
+
+const auth = useAuth()
+const syncing = ref(false)
+
+onMounted(refreshPendingOpsCount)
+
+async function sync() {
+  syncing.value = true
+  try {
+    const result = await syncPendingOps()
+    await refreshPendingOpsCount()
+    if (result.blockedByAuth) toast('Reconnexion nécessaire pour terminer la synchronisation.', 'error')
+    else if (result.error) toast(result.error, 'error')
+    else if (result.synced > 0) toast(`${result.synced} élément(s) synchronisé(s).`)
+    else toast('Rien à synchroniser.')
+  } finally {
+    syncing.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="flex min-h-screen flex-col bg-page">
+    <header class="flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-4 py-3">
+      <div class="flex items-center gap-2"><AppLogo :size="28" /><span class="font-bold">Ronde des baies</span></div>
+      <button class="btn-default btn-sm" aria-label="Se déconnecter" @click="auth.logout()"><LogOut :size="14" /></button>
+    </header>
+
+    <div class="flex items-center justify-between gap-3 border-b border-slate-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+      <span>{{ pendingOpsCount }} en attente de synchronisation</span>
+      <button class="btn-default btn-sm" :disabled="syncing" @click="sync">
+        <RefreshCw :size="14" :class="syncing ? 'animate-spin' : ''" /> {{ syncing ? 'Synchronisation…' : 'Synchroniser' }}
+      </button>
+    </div>
+
+    <main class="flex-1 p-4"><RouterView /></main>
+  </div>
+</template>

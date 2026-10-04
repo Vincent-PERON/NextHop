@@ -63,6 +63,18 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
   { key: 'device_type', label: "Type d'équipement", group: 'Baies', baseline: true, constraintFields: ['id', 'manufacturer_id'] },
   { key: 'manufacturer', label: 'Fabricant', group: 'Baies', baseline: true, constraintFields: ['id'] },
   { key: 'device_role', label: "Rôle d'équipement", group: 'Baies', baseline: true, constraintFields: ['id'] },
+
+  // Les plannings (rack_inspection_schedule) et les destinataires du compte-rendu (rack_inspection_report_setting)
+  // ne figurent volontairement pas ici : réglages d'administration pure, réservés aux super-utilisateurs (comme SMTP).
+  { key: 'rack_inspection_checklist_item', label: 'Item de checklist de ronde', group: 'Rondes de baies', baseline: true, constraintFields: ['id'] },
+  {
+    key: 'rack_inspection_round',
+    label: 'Ronde de baies',
+    group: 'Rondes de baies',
+    baseline: true,
+    grantable: ['add', 'change'],
+    constraintFields: ['id', 'site_id', 'status'],
+  },
 ]
 
 export const TYPE_BY_KEY = new Map(OBJECT_TYPES.map((t) => [t.key, t]))

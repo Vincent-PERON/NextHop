@@ -1,7 +1,7 @@
 import ModuleSetting from '#models/module_setting'
 import { hasFeature } from '#services/license'
 
-export const MODULE_KEYS = ['pabx_circuit', 'fiber_circuit', 'phpipam_import'] as const
+export const MODULE_KEYS = ['pabx_circuit', 'fiber_circuit', 'phpipam_import', 'rack_inspection'] as const
 export type ModuleKey = (typeof MODULE_KEYS)[number]
 
 /** Réglages bruts enregistrés par l'administrateur (sans tenir compte de la licence) : désactivé par défaut tant qu'aucune ligne n'existe en base. */
@@ -11,6 +11,7 @@ export async function moduleFlags(): Promise<Record<ModuleKey, boolean>> {
     pabx_circuit: row?.pabxCircuitEnabled ?? false,
     fiber_circuit: row?.fiberCircuitEnabled ?? false,
     phpipam_import: row?.phpipamImportEnabled ?? false,
+    rack_inspection: row?.rackInspectionEnabled ?? false,
   }
 }
 
@@ -25,8 +26,15 @@ export async function phpipamImportLicensed(): Promise<boolean> {
   return hasFeature('phpipam_import')
 }
 
+/** Licence dédiée, volontairement indépendante de `modules` (métier différent : inspection physique, pas PABX/Fibre). */
+export async function rackInspectionLicensed(): Promise<boolean> {
+  return hasFeature('rack_inspection')
+}
+
 function licensedFor(key: ModuleKey): Promise<boolean> {
-  return key === 'phpipam_import' ? phpipamImportLicensed() : modulesLicensed()
+  if (key === 'phpipam_import') return phpipamImportLicensed()
+  if (key === 'rack_inspection') return rackInspectionLicensed()
+  return modulesLicensed()
 }
 
 /** État effectif (réglage ET licence) : c'est celui-ci qui doit conditionner tout accès réel. */

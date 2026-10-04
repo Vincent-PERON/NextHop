@@ -71,7 +71,17 @@ export default defineConfig({
   | List of modules to import before starting the application.
   |
   */
-  preloads: [() => import('#start/orm'), () => import('#start/routes'), () => import('#start/kernel')],
+  preloads: [
+    () => import('#start/orm'),
+    () => import('#start/routes'),
+    () => import('#start/kernel'),
+    // Uniquement pour le serveur HTTP long-vivant : un timer cron actif empêcherait sinon toute
+    // commande ace ponctuelle (migrations, seeders...) de se terminer après son exécution.
+    {
+      file: () => import('#services/rack_inspection_scheduler').then((m) => m.startRackInspectionScheduler()),
+      environment: ['web'],
+    },
+  ],
 
   /*
   |--------------------------------------------------------------------------
