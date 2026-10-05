@@ -461,3 +461,27 @@ docker compose down -v       # supprime aussi les volumes caddy-* (certificats) 
 ```
 
 Faites une sauvegarde (§7.2) avant toute suppression de données.
+
+## 13. Livraison à un client (images privées, sans sources)
+
+Pour un client, on ne livre **jamais** le dépôt : uniquement des images Docker tirées d'un registre privé.
+
+**Côté éditeur** (une fois par version, depuis une machine `linux/amd64` ou avec `--platform linux/amd64`) :
+
+```bash
+docker build --platform linux/amd64 -t v1nc3nt29/nexthop-backend:X.Y.Z ./backend
+docker build --platform linux/amd64 -t v1nc3nt29/nexthop-web:X.Y.Z ./frontend
+docker push v1nc3nt29/nexthop-backend:X.Y.Z && docker push v1nc3nt29/nexthop-web:X.Y.Z
+```
+
+Vérifier ensuite que le dépôt backend est **privé** (`curl -o /dev/null -w "%{http_code}" https://hub.docker.com/v2/repositories/v1nc3nt29/nexthop-backend/` doit répondre 404). Le bytecode de licence dépend de la version de Node et de l'architecture : ne pas construire pour une autre architecture sans refaire la vérification.
+
+**À remettre au client** : `docker-compose.client.yml` (à renommer `docker-compose.yml`), `Caddyfile`, `.env.example`, et un **jeton d'accès Docker Hub en lecture seule** (révocable). Il lui suffit de :
+
+```bash
+docker login -u v1nc3nt29        # mot de passe = le jeton en lecture seule
+cp .env.example .env             # puis renseigner .env
+docker compose up -d
+```
+
+Mise à jour : changer `NEXTHOP_VERSION` dans `.env`, puis `docker compose pull && docker compose up -d`. Une fois la licence demandée (identifiant d'installation affiché dans Administration › Licence & Modules), la licence est émise avec `--instance` (voir l'outil de génération).
