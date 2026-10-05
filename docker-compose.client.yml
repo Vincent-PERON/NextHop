@@ -1,6 +1,6 @@
 # NextHop — pile client : images pré-construites tirées d'un registre privé (aucun code source livré).
 # Fichiers à fournir au client : ce fichier (renommé docker-compose.yml), Caddyfile, .env.example.
-# Prérequis : docker login -u v1nc3nt29 (jeton d'accès en LECTURE SEULE fourni par l'éditeur), puis
+# Prérequis : docker login ghcr.io (compte GitHub et jeton read:packages fournis par l'éditeur), puis
 #   cp .env.example .env && (renseigner .env) && docker compose up -d
 # Version : NEXTHOP_VERSION dans .env (1.0.0 par défaut) ; mise à jour = changer la valeur, puis
 #   docker compose pull && docker compose up -d
@@ -43,7 +43,7 @@ services:
 
   # ---------------------------------------------------------------------------- API
   backend:
-    image: v1nc3nt29/nexthop-backend:${NEXTHOP_VERSION:-1.0.0}
+    image: ghcr.io/vincent-peron/nexthop-backend:${NEXTHOP_VERSION:-1.0.0}
     restart: unless-stopped
     depends_on:
       db:
@@ -83,7 +83,7 @@ services:
 
   # ---------------------------------------------------------------------------- interface + HTTPS
   web:
-    image: v1nc3nt29/nexthop-web:${NEXTHOP_VERSION:-1.0.0}
+    image: ghcr.io/vincent-peron/nexthop-web:${NEXTHOP_VERSION:-1.0.0}
     restart: unless-stopped
     depends_on:
       backend:
