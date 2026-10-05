@@ -461,3 +461,38 @@ docker compose down -v       # supprime aussi les volumes caddy-* (certificats) 
 ```
 
 Faites une sauvegarde (§7.2) avant toute suppression de données.
+
+## 13. Livraison à un client (images privées, sans sources)
+
+Pour un client, on ne livre **jamais** le dépôt : uniquement des images Docker tirées d'un registre privé (GitHub Container Registry, `ghcr.io/vincent-peron/`).
+
+**Côté éditeur** (une fois par version, en `linux/amd64`) :
+
+```bash
+gh auth refresh -h github.com -s write:packages      # une seule fois
+gh auth token | docker login ghcr.io -u Vincent-PERON --password-stdin
+docker build --platform linux/amd64 -t ghcr.io/vincent-peron/nexthop-backend:X.Y.Z ./backend
+docker build --platform linux/amd64 -t ghcr.io/vincent-peron/nexthop-web:X.Y.Z ./frontend
+docker push ghcr.io/vincent-peron/nexthop-backend:X.Y.Z && docker push ghcr.io/vincent-peron/nexthop-web:X.Y.Z
+```
+
+Les paquets sont privés par défaut. Vérifier après chaque premier push qu'un accès **anonyme** est refusé (HTTP 401/403/404, jamais 200) :
+
+```bash
+T=$(curl -s "https://ghcr.io/token?scope=repository:vincent-peron/nexthop-backend:pull" | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" -H "Accept: application/vnd.oci.image.index.v1+json" https://ghcr.io/v2/vincent-peron/nexthop-backend/manifests/X.Y.Z
+```
+
+N'ajoutez **pas** l'étiquette `org.opencontainers.image.source` aux images : elle lie le paquet au dépôt de code et peut lui faire hériter ses accès. Le bytecode de licence dépend de la version de Node et de l'architecture : ne pas construire pour une autre architecture sans refaire la vérification.
+
+**Accès d'un client** : créer pour lui un compte GitHub dédié, l'ajouter en **lecture** sur les deux paquets (github.com › Packages › nexthop-backend / nexthop-web › Package settings › Manage access). Il crée un jeton (classic) avec le seul scope `read:packages`. Pour retirer un client, le retirer des paquets.
+
+**À remettre au client** : `docker-compose.client.yml` (à renommer `docker-compose.yml`), `Caddyfile`, `.env.example`, et l'identifiant du compte GitHub créé pour lui. Il lui suffit de :
+
+```bash
+docker login ghcr.io -u <compte-github-du-client>     # mot de passe = son jeton read:packages
+cp .env.example .env                                  # puis renseigner .env
+docker compose up -d
+```
+
+Mise à jour : changer `NEXTHOP_VERSION` dans `.env`, puis `docker compose pull && docker compose up -d`. Une fois la licence demandée (identifiant d'installation affiché dans Administration › Licence & Modules), la licence est émise avec `--instance` (voir l'outil de génération).
