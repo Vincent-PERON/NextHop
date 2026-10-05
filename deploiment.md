@@ -1,6 +1,8 @@
-# Déploiement de NextHop sur un VPS (Docker Compose)
+# Déploiement de NextHop chez un client (Docker Compose, images privées)
 
-Ce document explique, pas à pas, comment installer **NextHop** (gestion d'adresses IP, sous-réseaux, sites et racks) sur un serveur Linux (VPS) avec Docker Compose, l'exploiter (mises à jour, sauvegardes, dépannage) et le sécuriser.
+Ce document explique, pas à pas, comment installer **NextHop** (gestion d'adresses IP, sous-réseaux, sites et racks) sur un serveur Linux (VPS ou machine virtuelle du client) avec Docker Compose, l'exploiter (mises à jour, sauvegardes, dépannage) et le sécuriser.
+
+NextHop est livré sous forme d'**images Docker pré-construites** tirées d'un registre privé : le client ne reçoit **jamais** le code source. Les sections 1 à 12 s'adressent à celui qui installe et exploite (le client ou vous chez lui) ; la section 13 est réservée à l'éditeur (publier une version, ouvrir l'accès à un client). Une check-list finale de mise en production figure en §9.6.
 
 - [1. Vue d'ensemble](#1-vue-densemble)
 - [2. Prérequis](#2-prérequis)
@@ -14,6 +16,7 @@ Ce document explique, pas à pas, comment installer **NextHop** (gestion d'adres
 - [10. Dépannage](#10-dépannage)
 - [11. Référence des variables](#11-référence-des-variables)
 - [12. Désinstallation](#12-désinstallation)
+- [13. Côté éditeur : publier une version et ouvrir l'accès à un client](#13-côté-éditeur--publier-une-version-et-ouvrir-laccès-à-un-client)
 
 ---
 
@@ -21,7 +24,7 @@ Ce document explique, pas à pas, comment installer **NextHop** (gestion d'adres
 
 ```
                 Internet
-                   │  80 / 443 (HTTPS automatique, Let's Encrypt)
+                   │  80 / 443 (HTTPS : Let's Encrypt ou PKI interne)
             ┌──────▼───────┐
             │   web        │  Caddy : sert l'interface (fichiers statiques)
             │   (Caddy)    │  et relaie /api vers l'API
@@ -43,29 +46,32 @@ Ce document explique, pas à pas, comment installer **NextHop** (gestion d'adres
 | `backend` | API, scans (ping, nmap, SNMP), LDAP / SSO / SMTP | non (réseau Docker privé) | aucune |
 | `db` | MariaDB | non | `data/mariadb/` (**toutes vos données, y compris les photos d'équipements**) |
 
-Tout se trouve à la racine du dépôt : `docker-compose.yml`, `docker-compose.override.yml` (essai local uniquement, voir §4.3), `Caddyfile`, `.env.example`, `backup.sh`.
+Le client reçoit quatre fichiers, placés dans un même dossier (`/opt/nexthop`) : `docker-compose.yml`, `Caddyfile`, `.env.example` et `backup.sh`. Les images `backend` et `web` sont tirées de `ghcr.io/vincent-peron/` (registre privé, voir §13).
 
-`data/mariadb/` est un répertoire du projet (pas un volume Docker nommé) : visible et déplaçable directement depuis
-l'hôte, jamais commité (`.gitignore`). Les photos d'équipements (baies) n'ont pas de stockage séparé : elles sont
+`data/mariadb/` est un répertoire du dossier d'installation (pas un volume Docker nommé) : visible et déplaçable directement depuis
+l'hôte. Les photos d'équipements (baies) n'ont pas de stockage séparé : elles sont
 enregistrées en BLOB dans MariaDB, donc déjà incluses dans ce répertoire et dans les sauvegardes de `backup.sh`.
 
-> ℹ️ **Nom technique.** L'application s'appelle désormais NextHop : le projet Compose et les images (`NextHop-backend`, `NextHop-web`) portent ce nom. Par compatibilité, quelques identifiants plus profonds restent `ipam` (nom de la base de données et de l'utilisateur MariaDB, préfixe des fichiers de sauvegarde `ipam-*.sql.gz`) : cela n'a aucune incidence pour les utilisateurs et n'a pas à être modifié.
+> ℹ️ **Nom technique.** L'application s'appelle NextHop : le projet Compose et les images (`nexthop-backend`, `nexthop-web`) portent ce nom. Par compatibilité, quelques identifiants plus profonds restent `ipam` (nom de la base de données et de l'utilisateur MariaDB, préfixe des fichiers de sauvegarde `ipam-*.sql.gz`) : cela n'a aucune incidence pour les utilisateurs et n'a pas à être modifié.
 
 ---
 
 ## 2. Prérequis
 
 **Serveur (VPS)**
-- Linux 64 bits : Ubuntu 22.04 / 24.04 ou Debian 12 (autres distributions possibles).
+- Linux **64 bits x86_64 (amd64)** : Ubuntu 22.04 / 24.04 ou Debian 12 (autres distributions possibles). Les images ne sont pas publiées pour ARM.
 - Ressources : **2 vCPU, 2 Go de RAM, 20 Go de disque** suffisent pour démarrer. Prévoir davantage si vous scannez de grands réseaux.
-- Une adresse IPv4 publique fixe.
+- Une adresse IPv4 fixe (publique pour Let's Encrypt ; privée possible avec une PKI interne, voir ci-dessous).
 
 **Nom de domaine**
-- Un nom de domaine ou sous-domaine dédié (ex. `nexthop.exemple.fr`) dont l'enregistrement DNS **A** (et **AAAA** si IPv6) pointe vers l'adresse du VPS **avant** le premier démarrage : Caddy en a besoin pour obtenir le certificat HTTPS.
+- Un nom de domaine ou sous-domaine dédié (ex. `nexthop.exemple.fr`) dont l'enregistrement DNS **A** (et **AAAA** si IPv6) pointe vers l'adresse du serveur **avant** le premier démarrage : Caddy en a besoin pour obtenir le certificat HTTPS.
+- **Serveur interne sans accès depuis Internet** (cas fréquent chez un client) : Let's Encrypt ne peut pas valider le domaine. Utilisez le certificat de la **PKI interne** du client (§9.4) : prévoyez de le demander (certificat + clé + chaîne) avant l'installation.
 
 **Réseau**
 - Ports **80** et **443** (TCP, et 443 UDP pour HTTP/3) ouverts vers Internet. Le port 80 sert à la validation Let's Encrypt et à la redirection vers HTTPS.
 - Le port 22 (SSH) pour l'administration.
+- **Accès sortant** vers `ghcr.io` (443) pour télécharger les images, au moins à l'installation et à chaque mise à jour. Un proxy ou un pare-feu sortant doit l'autoriser.
+- Pour les scans, les sorties vers vos réseaux (voir §8) ; pour le SSO, vers `login.microsoftonline.com` / `accounts.google.com`.
 
 **Logiciels**
 - Docker Engine et le plugin Docker Compose **v2** (commande `docker compose`, pas `docker-compose`). Voir l'étape 3.
@@ -80,7 +86,7 @@ Connectez-vous en SSH puis suivez ces étapes (exemple Ubuntu / Debian).
 
 ```bash
 sudo apt update && sudo apt full-upgrade -y
-sudo apt install -y unattended-upgrades ufw fail2ban git rsync curl
+sudo apt install -y unattended-upgrades ufw fail2ban curl
 sudo dpkg-reconfigure -plow unattended-upgrades      # mises à jour de sécurité automatiques
 ```
 
@@ -115,21 +121,22 @@ docker --version && docker compose version
 
 ## 4. Installer NextHop
 
-### 4.1 Récupérer le code
+### 4.1 Récupérer les fichiers et se connecter au registre
 
-Depuis un dépôt Git :
+Créez le dossier d'installation et placez-y les quatre fichiers livrés (`docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`) :
 
 ```bash
 sudo mkdir -p /opt/nexthop && sudo chown "$USER": /opt/nexthop
-git clone <url-de-votre-depot> /opt/nexthop
+cd /opt/nexthop && chmod 700 backup.sh
 ```
 
-ou depuis votre poste, sans Git :
+Connectez-vous ensuite au registre privé avec le **compte et le jeton en lecture seule** que l'éditeur vous a remis (le jeton n'a que le droit `read:packages` et se révoque à tout moment) :
 
 ```bash
-rsync -av --exclude node_modules --exclude build --exclude dist --exclude '.env' \
-  ./nexthop/ utilisateur@nexthop.exemple.fr:/opt/nexthop/
+docker login ghcr.io -u <compte-fourni>      # mot de passe = le jeton (collé, jamais écrit dans un fichier ni un historique)
 ```
+
+> 🔐 Docker conserve ce jeton dans `~/.docker/config.json` de l'utilisateur. Une fois les images téléchargées (§4.3), vous pouvez lancer `docker logout ghcr.io` ; il faudra vous reconnecter pour les mises à jour. Ne partagez pas ce jeton : il est lié à votre installation.
 
 ### 4.2 Configurer l'environnement
 
@@ -159,20 +166,17 @@ echo "ADMIN_INITIAL_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
 | `ADMIN_INITIAL_PASSWORD` | mot de passe temporaire du premier compte (12 caractères minimum) |
 | `ADMIN_INITIAL_EMAIL` | (facultatif) adresse du premier compte ; défaut `admin@domain.com` |
 
-> 🔐 **Ne mettez jamais `.env` dans Git** (il est déjà ignoré) et ne le partagez pas. `APP_KEY` chiffre les sessions et les secrets enregistrés dans l'application (mot de passe SMTP, compte de service LDAP, secrets SSO). **Si vous la perdez ou la changez, ces secrets deviennent illisibles** et il faudra les ressaisir ; les sessions ouvertes sont invalidées.
+> 🔐 **Ne partagez jamais `.env`** (ni par e-mail, ni dans un dépôt Git). `APP_KEY` chiffre les sessions et les secrets enregistrés dans l'application (mot de passe SMTP, compte de service LDAP, secrets SSO). **Si vous la perdez ou la changez, ces secrets deviennent illisibles** et il faudra les ressaisir ; les sessions ouvertes sont invalidées.
 
 ### 4.3 Démarrer
 
-`docker-compose.override.yml` (à la racine) publie le port MariaDB sur `127.0.0.1` : pratique pour un essai local, à
-**éviter en production**. `docker compose` le charge automatiquement s'il est présent ; sur un VPS de production,
-démarrez avec `-f docker-compose.yml` explicite pour l'ignorer, ou supprimez-le simplement.
-
 ```bash
 cd /opt/nexthop
-docker compose -f docker-compose.yml up -d --build
+docker compose pull                       # télécharge les images (version fixée par NEXTHOP_VERSION, 1.0.0 par défaut)
+docker compose up -d
 ```
 
-Le premier démarrage compile l'interface et l'API (quelques minutes), démarre MariaDB, puis l'API applique automatiquement les **migrations** et crée le **compte administrateur initial** (uniquement si la base est vide). Suivi :
+Au premier démarrage, MariaDB s'initialise, puis l'API applique automatiquement les **migrations** et crée le **compte administrateur initial** (uniquement si la base est vide). Suivi :
 
 ```bash
 docker compose ps                 # les trois services doivent être « Up » (backend et db « healthy »)
@@ -189,6 +193,8 @@ Ouvrez `https://nexthop.exemple.fr` : la page de connexion s'affiche avec un cer
 1. Connectez-vous avec `ADMIN_INITIAL_EMAIL` (ou `admin@domain.com`) et `ADMIN_INITIAL_PASSWORD`.
 2. L'application impose immédiatement de **choisir un nouveau mot de passe** (12 caractères minimum) et, si vous avez gardé `admin@domain.com`, **une nouvelle adresse e-mail**. Toute l'API reste bloquée tant que ce changement n'est pas fait.
 3. Vous pouvez ensuite retirer `ADMIN_INITIAL_PASSWORD` de votre historique shell et **le remplacer dans `.env` par une valeur sans importance** : il n'est utilisé qu'à la création du compte (et pour la réinitialisation d'urgence, §10).
+
+**Activer la licence.** Dans **Administration › Licence & Modules**, l'**identifiant de cette installation** (un UUID) s'affiche en haut de la page. Communiquez-le à l'éditeur : il émet un fichier `.lic` lié à cette installation, que vous importez ensuite sur la même page. Une licence liée est refusée par toute autre installation. Sans licence, l'application fonctionne mais les modules optionnels et la connexion LDAP/SSO restent inactifs. Conservez le fichier `.lic` avec vos sauvegardes.
 
 Configuration recommandée, dans **Administration** :
 
@@ -208,7 +214,7 @@ Configuration recommandée, dans **Administration** :
 
 ## 6. Exploitation courante
 
-Toutes les commandes se lancent depuis `/opt/nexthop/deploy`.
+Toutes les commandes se lancent depuis `/opt/nexthop`.
 
 ```bash
 docker compose ps                        # état des services
@@ -222,26 +228,28 @@ Les services redémarrent automatiquement (`restart: unless-stopped`) après un 
 
 ### 6.1 Mettre à jour NextHop
 
+L'éditeur vous annonce une nouvelle version (ex. `1.1.0`) et les éventuelles étapes particulières.
+
 ```bash
 cd /opt/nexthop
-./backup.sh                              # 1. sauvegarde AVANT toute mise à jour
-git -C /opt/nexthop pull                    # 2. nouveau code (ou rsync depuis votre poste)
-docker compose up -d --build             # 3. reconstruit et redémarre ; les migrations s'appliquent seules
-docker compose logs --tail 30 backend    # 4. vérifier : « Migrated » / « Already up to date », puis « started HTTP server »
-docker image prune -f                    # 5. (facultatif) supprimer les anciennes images
+./backup.sh                                          # 1. sauvegarde AVANT toute mise à jour
+docker login ghcr.io -u <compte-fourni>              # 2. si vous vous étiez déconnecté
+nano .env                                            # 3. NEXTHOP_VERSION=1.1.0 (le tag doit être le même pour backend et web)
+docker compose pull && docker compose up -d          # 4. télécharge, redémarre ; les migrations s'appliquent seules
+docker compose logs --tail 30 backend                # 5. vérifier : « Migrated » / « Already up to date », puis « started HTTP server »
+docker image prune -f                                # 6. (facultatif) supprimer les anciennes images
 ```
 
-La coupure est de quelques secondes (redémarrage de l'API). Les migrations sont **appliquées automatiquement mais jamais annulées automatiquement** : pour revenir en arrière après une mise à jour qui a modifié la base, restaurez la sauvegarde faite à l'étape 1 (§7.2) avec l'ancienne version du code.
+La coupure est de quelques secondes (redémarrage de l'API). Les migrations sont **appliquées automatiquement mais jamais annulées automatiquement** : pour revenir en arrière après une mise à jour qui a modifié la base, remettez l'ancienne valeur de `NEXTHOP_VERSION` **et** restaurez la sauvegarde faite à l'étape 1 (§7.3). Utilisez toujours un numéro de version précis en production, pas `latest`.
 
 ### 6.2 Mettre à jour les images de base (sécurité)
 
-Les images `mariadb`, `caddy` et `node` reçoivent des correctifs de sécurité. Une fois par mois environ :
+L'image `mariadb` reçoit des correctifs de sécurité ; ceux de Caddy et de Node sont **inclus dans les images NextHop** : ils arrivent avec chaque nouvelle version publiée par l'éditeur (demandez-lui une version régulièrement, et en cas d'alerte de sécurité). Une fois par mois environ :
 
 ```bash
 cd /opt/nexthop
 ./backup.sh
 docker compose pull db                   # nouvelle version de MariaDB (mêmes numéro majeur/mineur : 11.4)
-docker compose build --pull              # reconstruit backend et web sur des images de base à jour
 docker compose up -d
 ```
 
@@ -260,6 +268,7 @@ docker compose up -d
 |---|---|---|
 | **Base de données** (sites, sous-réseaux, IP, utilisateurs, audit…) | critique | `./backup.sh` |
 | **`.env`** (dont **`APP_KEY`**) | critique | copie chiffrée, hors du serveur (gestionnaire de mots de passe, coffre) |
+| Fichier de **licence** `.lic` | important | à conserver avec les sauvegardes (l'éditeur peut aussi le réémettre) |
 | Volume `caddy-data` (certificats) | facultatif | Caddy réémet les certificats ; utile seulement pour éviter les limites Let's Encrypt |
 
 ### 7.2 Sauvegarde
@@ -294,6 +303,8 @@ gzip -dc backups/ipam-AAAAMMJJTHHMMSSZ.sql.gz | \
 docker compose start backend web
 ```
 
+L'identifiant d'installation (et donc la licence) est stocké **dans la base** : restaurer une sauvegarde sur un nouveau serveur conserve la licence valide. Repartir d'une **base vide** génère un nouvel identifiant : la licence doit alors être réémise par l'éditeur.
+
 Vérifiez ensuite la connexion et quelques données. **Faites un essai de restauration sur un serveur de test avant d'en avoir besoin.**
 
 ### 7.4 Reprendre des données depuis un environnement de développement
@@ -324,7 +335,7 @@ Ne scannez que des réseaux qui vous appartiennent ou pour lesquels vous avez un
 - **Conteneurs durcis** : API non-root, systèmes de fichiers en lecture seule, toutes les capacités Linux retirées (sauf le strict nécessaire), `no-new-privileges`, journaux bornés.
 - **En-têtes de sécurité** : CSP stricte pour l'interface, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
 - **IP réelle des clients** : l'API ne fait confiance à `X-Forwarded-For` que s'il vient du proxy Caddy ; un client ne peut donc pas usurper son IP pour contourner les limites de tentatives (5 échecs de connexion / 15 min, etc.).
-- **Aucun secret dans les images ni dans Git** : tout passe par `.env` (droits 600).
+- **Aucun secret dans les images** : tout passe par `.env` (droits 600). Les images ne contiennent pas le code source ; l'accès au registre se fait par un jeton en lecture seule, révocable par l'éditeur.
 - **Pas de mot de passe connu** : en production, le compte initial exige un mot de passe fourni par vous (12 caractères minimum), à changer à la première connexion.
 - Cookies de session `Secure`, `HttpOnly`, `SameSite=Strict` ; protection CSRF ; mots de passe hachés avec argon2id.
 
@@ -336,6 +347,7 @@ Ne scannez que des réseaux qui vous appartiennent ou pour lesquels vous avez un
 - [ ] Comptes nominatifs, super-utilisateurs en petit nombre ; le compte initial remplacé et son mot de passe changé.
 - [ ] Surveillance de disponibilité et de l'expiration des certificats.
 - [ ] Ne jamais publier de port supplémentaire ; n'ajouter au groupe `docker` que des administrateurs de confiance.
+- [ ] Le jeton du registre n'est ni partagé ni commité ; `docker logout ghcr.io` après l'installation si vous ne mettez pas à jour tout de suite.
 
 ### 9.3 Restreindre l'accès à certaines adresses (recommandé si possible)
 
@@ -363,7 +375,7 @@ manuel, Microsoft ADCS, OpenSSL interne…) :
 2. Dans `docker-compose.yml`, service `web`, décommentez `- ./certs:/certs:ro`.
 3. Dans `Caddyfile`, décommentez `tls /certs/fullchain.pem /certs/privkey.pem` (bloc « PKI interne,
    option A »), sous la ligne `{$DOMAIN} {`.
-4. `docker compose up -d --build web` (pas besoin de `DOMAIN`/`ACME_EMAIL` valides pour l'émission
+4. `docker compose up -d web` (pas besoin de `DOMAIN`/`ACME_EMAIL` valides pour l'émission
    publique, mais ces variables restent requises par le fichier `.env`).
 
 Caddy sert alors directement ce certificat et ne contacte plus Let's Encrypt pour ce domaine.
@@ -379,13 +391,28 @@ Let's Encrypt.
 2. Si cette autorité n'est pas dans le magasin de confiance de l'image Caddy (cas courant pour une
    PKI interne), placez son certificat racine dans `./certs/ca-interne.pem`, montez `./certs:/certs:ro`
    comme pour l'option A, et décommentez `acme_ca_root /certs/ca-interne.pem`.
-3. `docker compose up -d --build web`, puis `docker compose logs -f web` pour vérifier l'émission.
+3. `docker compose up -d web`, puis `docker compose logs -f web` pour vérifier l'émission.
 
 ### 9.5 Limites connues
 
 - Pas d'authentification multifacteur propre à NextHop (utilisez celle de votre fournisseur SSO).
 - Une session déjà ouverte reste valable jusqu'à son expiration (2 h) ; la désactivation d'un compte, elle, est immédiate.
 - Les dépendances de l'API (AdonisJS 6) signalent des alertes `npm audit` connues (voir `README.md`) ; leur correction passe par une migration vers AdonisJS 7.
+
+### 9.6 Check-list de mise en production
+
+Avant de déclarer l'installation en production, vérifiez chaque point :
+
+- [ ] `.env` en droits **600**, secrets générés par vous (`openssl rand`), `APP_KEY` **sauvegardée hors du serveur**.
+- [ ] Le certificat HTTPS est valide dans le navigateur (`curl -I https://DOMAINE` répond sans erreur) et HSTS est présent.
+- [ ] `docker compose ps` : `db` et `backend` « healthy », `web` « Up » ; seuls 80 et 443 sont publiés (`docker compose ps`, `ss -tlnp`) — **jamais 3306 ni 3333**.
+- [ ] Le compte initial a été remplacé (nouvel e-mail et mot de passe) ; `ADMIN_INITIAL_PASSWORD` du `.env` remplacé par une valeur sans importance ; des comptes nominatifs existent.
+- [ ] La **licence** est importée et affichée « Valide » dans Administration › Licence & Modules.
+- [ ] SMTP testé (e-mail de test) ; LDAP/SSO testé avec « Tester la connexion », avec un compte local super-utilisateur gardé en secours.
+- [ ] Une **sauvegarde** a été faite, copiée **hors du serveur**, et une **restauration** a été essayée sur un serveur de test.
+- [ ] Cron de sauvegarde en place (§7.2), surveillance de `/api/health` et de l'expiration du certificat.
+- [ ] SSH par clé, `root` désactivé, UFW + `fail2ban`, mises à jour automatiques (§3).
+- [ ] L'accès par IP est restreint si l'application n'est utilisée que depuis le réseau du client (§9.3).
 
 ---
 
@@ -403,6 +430,10 @@ Let's Encrypt.
 | Secrets SMTP / LDAP / SSO « illisibles » | `APP_KEY` modifiée | remettre l'ancienne clé, sinon ressaisir les secrets dans l'interface |
 | Trop de tentatives de connexion (429) | limite anti-force brute atteinte | attendre 30 min, ou redémarrer l'API : `docker compose restart backend` (compteurs en base : `docker compose exec db …`) |
 | Un scan nmap trouve peu d'hôtes | nmap sans privilèges (sondes TCP) | utiliser le scan **ping** ou **SNMP** (§8) |
+| `docker compose pull` : « denied » / « unauthorized » | jeton absent, expiré, ou compte non autorisé sur les paquets | `docker login ghcr.io -u <compte>` avec le jeton `read:packages` ; sinon demander à l'éditeur de vérifier l'accès |
+| `exec format error` au démarrage d'un conteneur | serveur non x86_64 (images amd64 uniquement) | utiliser un serveur amd64 |
+| Licence refusée : « émise pour une autre installation » | licence émise pour un autre identifiant (base recréée, autre serveur) | communiquer à l'éditeur l'identifiant affiché dans Licence & Modules pour obtenir une licence réémise |
+| `backend` : « Module de licence protégé introuvable » | image incomplète ou modifiée | `docker compose pull` puis `docker compose up -d` ; ne pas modifier le contenu des images |
 | Manque d'espace disque | images / journaux / sauvegardes | `docker system df`, `docker image prune -f`, réduire `BACKUP_KEEP` |
 
 ### Mot de passe du super-utilisateur perdu
@@ -440,6 +471,7 @@ Fichier `.env` :
 | `APP_KEY` | ✔ | clé de chiffrement de l'application (`openssl rand -hex 32`) — **à sauvegarder** |
 | `ADMIN_INITIAL_PASSWORD` | ✔ | mot de passe temporaire du compte initial (≥ 12 caractères) |
 | `ADMIN_INITIAL_EMAIL` | | e-mail du compte initial (défaut `admin@domain.com`) |
+| `NEXTHOP_VERSION` | | version des images NextHop (défaut `1.0.0`) ; à fixer sur un numéro précis en production |
 | `LOG_LEVEL` | | `info` (défaut), `warn`, `debug`… |
 | `SCAN_MAX_HOSTS` | | nombre maximal d'hôtes par scan (défaut 1024) |
 | `SCAN_CONCURRENCY` | | sondes simultanées (défaut 32) |
@@ -462,11 +494,11 @@ docker compose down -v       # supprime aussi les volumes caddy-* (certificats) 
 
 Faites une sauvegarde (§7.2) avant toute suppression de données.
 
-## 13. Livraison à un client (images privées, sans sources)
+## 13. Côté éditeur : publier une version et ouvrir l'accès à un client
 
-Pour un client, on ne livre **jamais** le dépôt : uniquement des images Docker tirées d'un registre privé (GitHub Container Registry, `ghcr.io/vincent-peron/`).
+Cette section concerne uniquement l'éditeur. On ne livre **jamais** le dépôt : uniquement des images Docker tirées d'un registre privé (GitHub Container Registry, `ghcr.io/vincent-peron/`).
 
-**Côté éditeur** (une fois par version, en `linux/amd64`) :
+### 13.1 Publier une version (en `linux/amd64`)
 
 ```bash
 gh auth refresh -h github.com -s write:packages      # une seule fois
@@ -476,23 +508,27 @@ docker build --platform linux/amd64 -t ghcr.io/vincent-peron/nexthop-web:X.Y.Z .
 docker push ghcr.io/vincent-peron/nexthop-backend:X.Y.Z && docker push ghcr.io/vincent-peron/nexthop-web:X.Y.Z
 ```
 
-Les paquets sont privés par défaut. Vérifier après chaque premier push qu'un accès **anonyme** est refusé (HTTP 401/403/404, jamais 200) :
+- Poussez toujours un tag précis ; avec zsh, écrivez `${r}` avec accolades dans les boucles (`$r:latest` est interprété comme un modificateur).
+- Les paquets sont privés par défaut. Vérifiez après chaque premier push qu'un accès **anonyme** est refusé (HTTP 401/403/404, jamais 200) :
 
 ```bash
 T=$(curl -s "https://ghcr.io/token?scope=repository:vincent-peron/nexthop-backend:pull" | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
 curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" -H "Accept: application/vnd.oci.image.index.v1+json" https://ghcr.io/v2/vincent-peron/nexthop-backend/manifests/X.Y.Z
 ```
 
-N'ajoutez **pas** l'étiquette `org.opencontainers.image.source` aux images : elle lie le paquet au dépôt de code et peut lui faire hériter ses accès. Le bytecode de licence dépend de la version de Node et de l'architecture : ne pas construire pour une autre architecture sans refaire la vérification.
+- N'ajoutez **pas** l'étiquette `org.opencontainers.image.source` aux images : elle lie le paquet au dépôt de code et peut lui faire hériter ses accès.
+- Le bytecode de licence dépend de la version de Node et de l'architecture : ne construisez pas pour une autre architecture sans refaire la vérification. `docker-compose.client.yml` référence `${NEXTHOP_VERSION:-1.0.0}` : **mettez à jour la valeur par défaut** à chaque nouvelle version.
 
-**Accès d'un client** : créer pour lui un compte GitHub dédié, l'ajouter en **lecture** sur les deux paquets (github.com › Packages › nexthop-backend / nexthop-web › Package settings › Manage access). Il crée un jeton (classic) avec le seul scope `read:packages`. Pour retirer un client, le retirer des paquets.
+### 13.2 Ouvrir l'accès à un client
 
-**À remettre au client** : `docker-compose.client.yml` (à renommer `docker-compose.yml`), `Caddyfile`, `.env.example`, et l'identifiant du compte GitHub créé pour lui. Il lui suffit de :
+1. Créez pour lui un **compte GitHub dédié** et ajoutez-le en **lecture** sur les deux paquets (github.com › Packages › `nexthop-backend` / `nexthop-web` › Package settings › Manage access).
+2. Il crée un jeton (classic) avec le **seul** scope `read:packages`. Pour retirer un client (fin de contrat, fuite), retirez ce compte des paquets.
+3. Remettez-lui, par un canal sûr : `docker-compose.client.yml` **renommé** `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`, et l'identifiant du compte GitHub. **Ne lui envoyez aucun secret** (pas de `.env` rempli) : il génère les siens (§4.2). Le jeton lui revient directement de son compte, ou vous le transmettez séparément des fichiers.
+4. Une fois l'application démarrée, il vous communique l'**identifiant d'installation** (Administration › Licence & Modules). Vous émettez la licence liée avec l'outil de génération :
 
 ```bash
-docker login ghcr.io -u <compte-github-du-client>     # mot de passe = son jeton read:packages
-cp .env.example .env                                  # puis renseigner .env
-docker compose up -d
+node generate-license.mjs --customer "Nom du client" --features modules,ldap_sso --instance <identifiant> --key license-private-key.pem --out client.lic
 ```
 
-Mise à jour : changer `NEXTHOP_VERSION` dans `.env`, puis `docker compose pull && docker compose up -d`. Une fois la licence demandée (identifiant d'installation affiché dans Administration › Licence & Modules), la licence est émise avec `--instance` (voir l'outil de génération).
+5. Il importe le `.lic` dans la même page. Une licence est valable un an : prévoyez le renouvellement.
+6. Le contrat de licence (interdiction de rétro-ingénierie, de copie et de redistribution) doit être signé **avant** la livraison.
