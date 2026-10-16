@@ -7,7 +7,7 @@ NetBox ; les sous-réseaux, adresses IP et la recherche globale s'inspirent de p
 outil d'import direct depuis une base phpIPAM existante pour en migrer les données.
 
 - **Backend** : AdonisJS 6 (API JSON, sessions par cookie, Lucid ORM) — `backend/`
-- **Frontend** : Vue 3 + Vite + TypeScript + Tailwind CSS 4 + Pinia — `frontend/` (identité visuelle NextHop, polices Sora et JetBrains Mono hébergées localement). **Deux thèmes**, clair (crème) et sombre (graphite), avec le vert « signal » commun et le même logo ; choix Clair / Sombre / Système dans **Mon compte › Apparence**, mémorisé dans le navigateur, thème du système par défaut
+- **Frontend** : Vue 3 + Vite + TypeScript + Tailwind CSS 4 + Pinia — `frontend/` (identité visuelle NextHop, polices IBM Plex Sans et IBM Plex Mono hébergées localement). **Deux thèmes**, clair (gris froid, cartes blanches) et sombre (noir bleuté), avec une barre latérale sombre, le teal comme couleur d'action et le même logo ; choix Clair / Sombre / Système dans **Mon compte › Apparence**, mémorisé dans le navigateur, thème du système par défaut
 - **Base de données** : MariaDB 11.4 (Docker) — `docker-compose.yml`
 
 ## Fonctionnalités

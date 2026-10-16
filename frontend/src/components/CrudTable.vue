@@ -132,7 +132,7 @@ defineExpose({ reload: load, openCreate: (prefill?: Record<string, any>) => (edi
     <p v-if="error" class="p-4 text-sm text-red-600">{{ error }}</p>
     <div class="overflow-x-auto">
       <table class="w-full">
-        <thead class="border-b border-slate-200 bg-slate-50">
+        <thead class="border-b border-slate-200 bg-surface">
           <tr>
             <th v-for="c in columns" :key="c.key" class="th">{{ c.label }}</th>
             <th class="th w-24" />

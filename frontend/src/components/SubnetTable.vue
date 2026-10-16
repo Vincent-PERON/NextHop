@@ -70,7 +70,7 @@ defineExpose({ reload: load, openCreate: () => (adding.value = true) })
     </div>
     <div class="overflow-x-auto">
       <table class="w-full">
-        <thead class="border-b border-slate-200 bg-slate-50">
+        <thead class="border-b border-slate-200 bg-surface">
           <tr><th class="th">Sous-réseau</th><th class="th">Nom</th><th v-if="!siteId" class="th">Site</th><th class="th">VLAN</th><th class="th">Description</th><th class="th w-64">Utilisation</th></tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
