@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { api, setUnauthorizedHandler, setCredentialsRequiredHandler } from '@/api/client'
+import { api, ApiError, setUnauthorizedHandler, setCredentialsRequiredHandler } from '@/api/client'
 import router from '@/router'
 
 interface User {
@@ -17,8 +17,27 @@ interface User {
 
 export type Requirement = [action: string, type: string]
 
+const CACHE_KEY = 'nexthop-auth-cache'
+
+function readCache(): User | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    return raw ? (JSON.parse(raw) as User) : null
+  } catch {
+    return null
+  }
+}
+function writeCache(user: User | null) {
+  try {
+    if (user) localStorage.setItem(CACHE_KEY, JSON.stringify(user))
+    else localStorage.removeItem(CACHE_KEY)
+  } catch {
+    /* stockage indisponible (navigation privée…) : pas de reprise hors-ligne possible, sans impact en ligne */
+  }
+}
+
 export const useAuth = defineStore('auth', {
-  state: () => ({ user: null as User | null, ready: false }),
+  state: () => ({ user: null as User | null, ready: false, offline: false }),
   getters: {
     isSuperuser: (s) => !!s.user?.is_superuser,
     /** Sert uniquement à masquer ce que le serveur refuserait de toute façon. */
@@ -28,15 +47,29 @@ export const useAuth = defineStore('auth', {
     canAll(reqs: Requirement[] = []) {
       return reqs.every(([a, t]) => this.can(a, t))
     },
+    setUser(user: User | null) {
+      this.user = user
+      writeCache(user)
+    },
     async init() {
+      this.offline = false
       try {
-        this.user = await api.get<User>('/auth/me')
-      } catch {
-        this.user = null
+        this.setUser(await api.get<User>('/auth/me'))
+      } catch (e) {
+        if (e instanceof ApiError) {
+          // Le serveur a répondu (401...) : la session est réellement absente ou expirée.
+          this.setUser(null)
+        } else {
+          // Panne réseau pure (hors-ligne) : on garde le dernier profil connu plutôt que de bloquer
+          // une ronde des baies en cours (voir @/offline) — le serveur revérifie tout à la synchronisation.
+          const cached = readCache()
+          this.user = cached
+          this.offline = !!cached
+        }
       }
       this.ready = true
       setUnauthorizedHandler(() => {
-        this.user = null
+        this.setUser(null)
         router.push({ name: 'login' })
       })
       setCredentialsRequiredHandler(() => {
@@ -45,27 +78,29 @@ export const useAuth = defineStore('auth', {
       })
     },
     async login(email: string, password: string) {
-      this.user = await api.post<User>('/auth/login', { email, password })
+      this.setUser(await api.post<User>('/auth/login', { email, password }))
     },
     async loginLdap(username: string, password: string) {
-      this.user = await api.post<User>('/auth/ldap/login', { username, password })
+      this.setUser(await api.post<User>('/auth/ldap/login', { username, password }))
     },
     /** Échange le billet remis au retour du SSO contre une session (appel même site, cookie de liaison inclus). */
     async completeSso(ticket: string) {
-      this.user = await api.post<User>('/auth/sso/exchange', { ticket })
+      this.setUser(await api.post<User>('/auth/sso/exchange', { ticket }))
     },
     // `currentPassword` est facultatif : non exigé après une réinitialisation par un administrateur, où
     // l'utilisateur vient de le prouver en se connectant (voir AuthController.changeCredentials).
     async changeCredentials(newPassword: string, newEmail?: string, currentPassword?: string) {
-      this.user = await api.post<User>('/auth/credentials', {
-        ...(currentPassword ? { current_password: currentPassword } : {}),
-        new_password: newPassword,
-        ...(newEmail ? { new_email: newEmail } : {}),
-      })
+      this.setUser(
+        await api.post<User>('/auth/credentials', {
+          ...(currentPassword ? { current_password: currentPassword } : {}),
+          new_password: newPassword,
+          ...(newEmail ? { new_email: newEmail } : {}),
+        })
+      )
     },
     async logout() {
       await api.post('/auth/logout').catch(() => {})
-      this.user = null
+      this.setUser(null)
       router.push({ name: 'login' })
     },
   },

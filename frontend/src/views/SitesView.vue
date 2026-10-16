@@ -9,14 +9,29 @@ import { siteFields, groupFields } from '@/composables/siteFields'
 import { siteStatusLabels } from '@/composables/useIp'
 import { confirmDialog, toast } from '@/composables/useUi'
 import { useAuth } from '@/stores/auth'
+import { useModules } from '@/stores/modules'
 
 const auth = useAuth()
+const modules = useModules()
 const groups = ref<any[]>([])
 const sites = ref<any[]>([])
 const modal = ref<null | { kind: 'group' | 'site'; row: any | null; defaults?: Record<string, any> }>(null)
+const lastRoundBySite = ref<Record<number, any>>({})
+
+function roundStatusLabel(r: any): string {
+  if (r.status === 'completed') return 'Faite'
+  if (r.status === 'in_progress') return 'En cours'
+  return new Date(r.due_date) < new Date() ? 'En retard' : 'À faire'
+}
 
 async function load() {
   ;[groups.value, sites.value] = await Promise.all([listAll('site-groups'), listAll('sites')])
+  if (modules.rackInspectionEnabled) {
+    const rounds = await listAll('rack-inspection-rounds', { sort: '-due_date' }).catch(() => [])
+    const map: Record<number, any> = {}
+    for (const r of rounds) if (r.status !== 'cancelled' && !map[r.site_id]) map[r.site_id] = r // trié par échéance décroissante : le premier vu par site (hors rondes annulées) est le plus récent
+    lastRoundBySite.value = map
+  }
 }
 onMounted(load)
 
@@ -70,7 +85,7 @@ async function remove(n: Node) {
   <div class="card">
     <table class="w-full">
       <thead class="border-b border-slate-200 bg-surface">
-        <tr><th class="th">Nom</th><th class="th">Statut</th><th class="th">Installation</th><th class="th">Description</th><th class="th w-40" /></tr>
+        <tr><th class="th">Nom</th><th class="th">Statut</th><th class="th">Installation</th><th class="th">Description</th><th v-if="modules.rackInspectionEnabled" class="th">Dernière ronde</th><th class="th w-40" /></tr>
       </thead>
       <tbody class="divide-y divide-slate-100">
         <tr v-for="n in nodes" :key="n.type + n.row.id" class="hover:bg-slate-50" :class="n.type === 'group' ? 'bg-slate-50/60' : ''">
@@ -85,6 +100,12 @@ async function remove(n: Node) {
           <td class="td"><span v-if="n.type === 'site'" class="badge bg-slate-100 text-slate-700">{{ siteStatusLabels[n.row.status] }}</span></td>
           <td class="td">{{ n.type === 'site' ? (n.row.facility ?? '') : '' }}</td>
           <td class="td text-slate-500">{{ n.row.description }}</td>
+          <td v-if="modules.rackInspectionEnabled" class="td">
+            <template v-if="n.type === 'site'">
+              <span v-if="lastRoundBySite[n.row.id]" class="badge bg-slate-100 text-slate-700">{{ roundStatusLabel(lastRoundBySite[n.row.id]) }}</span>
+              <span v-else class="text-xs text-slate-400">Aucune</span>
+            </template>
+          </td>
           <td class="td whitespace-nowrap text-right">
             <button v-if="n.type === 'group' && auth.can('add', 'site')" class="btn-default btn-sm" title="Ajouter un site dans ce groupe" @click="modal = { kind: 'site', row: null, defaults: { site_group_id: n.row.id } }"><Plus :size="12" /> Site</button>
             <button v-if="n.type === 'group' && auth.can('add', 'site_group')" class="btn-default btn-sm ml-1" title="Ajouter un sous-groupe" @click="modal = { kind: 'group', row: null, defaults: { parent_id: n.row.id } }"><Plus :size="12" /> Groupe</button>
@@ -92,7 +113,7 @@ async function remove(n: Node) {
             <button v-if="auth.can('delete', n.type === 'group' ? 'site_group' : 'site')" class="btn-danger btn-sm ml-1" aria-label="Supprimer" @click="remove(n)"><Trash2 :size="12" /></button>
           </td>
         </tr>
-        <tr v-if="!nodes.length"><td colspan="5" class="td py-8 text-center text-slate-400">Aucun site. Commencez par créer un groupe ou un site.</td></tr>
+        <tr v-if="!nodes.length"><td :colspan="modules.rackInspectionEnabled ? 6 : 5" class="td py-8 text-center text-slate-400">Aucun site. Commencez par créer un groupe ou un site.</td></tr>
       </tbody>
     </table>
   </div>

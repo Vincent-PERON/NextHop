@@ -35,13 +35,17 @@ function transportFor(s: SmtpSetting) {
   })
 }
 
-export async function sendMail(s: SmtpSetting, msg: { to: string; subject: string; text: string }) {
+export async function sendMail(
+  s: SmtpSetting,
+  msg: { to: string | string[]; subject: string; text: string; attachments?: { filename: string; content: Buffer }[] }
+) {
   try {
     await transportFor(s).sendMail({
       from: s.fromName ? { name: s.fromName, address: s.fromEmail } : s.fromEmail,
-      to: msg.to,
+      to: Array.isArray(msg.to) ? msg.to.join(', ') : msg.to,
       subject: msg.subject,
       text: msg.text,
+      attachments: msg.attachments,
     })
   } catch (e) {
     logger.error({ err: e, host: s.host, port: s.port }, 'smtp send failed')

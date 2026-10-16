@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '@/stores/auth'
 import { useModules } from '@/stores/modules'
-import { adminHome, type ModuleKey } from '@/navigation'
+import type { ModuleKey } from '@/navigation'
 import { toast } from '@/composables/useUi'
 
 const router = createRouter({
@@ -10,6 +10,18 @@ const router = createRouter({
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
     { path: '/sso/complete', name: 'sso-complete', component: () => import('@/views/SsoCompleteView.vue'), meta: { public: true } },
     { path: '/first-login', name: 'first-login', component: () => import('@/views/FirstLoginView.vue') },
+    {
+      // Plein écran, hors AppLayout : flux distraction-free adapté à un usage PDA/smartphone, avec
+      // prise en charge hors-ligne (voir @/offline). `module`/`perms` posés ici se propagent aux enfants.
+      path: '/ronde',
+      component: () => import('@/views/ronde/RondeLayout.vue'),
+      meta: { perms: [['view', 'rack_inspection_round']], module: 'rack_inspection' },
+      children: [
+        { path: '', name: 'ronde-list', component: () => import('@/views/ronde/RondeListView.vue') },
+        { path: ':roundId', name: 'ronde-round', component: () => import('@/views/ronde/RondeRoundView.vue'), props: true },
+        { path: ':roundId/racks/:entryId', name: 'ronde-entry', component: () => import('@/views/ronde/RondeEntryView.vue'), props: true },
+      ],
+    },
     {
       path: '/',
       component: () => import('@/components/AppLayout.vue'),
@@ -29,8 +41,7 @@ const router = createRouter({
         { path: 'devices/:id', name: 'device', component: () => import('@/views/DeviceDetailView.vue'), props: true, meta: { perms: [['view', 'device']] } },
         { path: 'search', name: 'search', component: () => import('@/views/SearchView.vue') },
         { path: 'account', name: 'account', component: () => import('@/views/AccountView.vue'), meta: { section: 'Compte' } },
-        // vers la première page d'administration accessible (après chargement du profil : d'où beforeEnter et non redirect)
-        { path: 'admin', component: { render: () => null }, beforeEnter: () => adminHome(useAuth()) ?? '/' },
+        { path: 'admin', name: 'admin-home', component: () => import('@/views/admin/AdminHomeView.vue'), meta: { section: 'Administration', superuser: true } },
         { path: 'admin/sites', name: 'admin-sites', component: () => import('@/views/SitesView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/subnets', name: 'admin-subnets', component: () => import('@/views/admin/SubnetsAdminView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/vlans', name: 'admin-vlans', component: () => import('@/views/admin/VlansView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
@@ -39,6 +50,10 @@ const router = createRouter({
         { path: 'admin/license', name: 'admin-license', component: () => import('@/views/admin/LicenseView.vue'), meta: { section: 'Administration', superuser: true } },
         { path: 'admin/updates', name: 'admin-updates', component: () => import('@/views/admin/UpdatesView.vue'), meta: { section: ['Administration'], superuser: true } },
         { path: 'admin/modules', redirect: '/admin/license' },
+        { path: 'admin/rack-inspection/checklist', name: 'admin-rack-inspection-checklist', component: () => import('@/views/admin/RackInspectionChecklistView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
+        { path: 'admin/rack-inspection/schedules', name: 'admin-rack-inspection-schedules', component: () => import('@/views/admin/RackInspectionSchedulesView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
+        { path: 'admin/rack-inspection/recipients', name: 'admin-rack-inspection-recipients', component: () => import('@/views/admin/RackInspectionRecipientsView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
+        { path: 'admin/rack-inspection/rounds', name: 'admin-rack-inspection-rounds', component: () => import('@/views/admin/RackInspectionRoundsView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
         { path: 'admin/racks', redirect: '/admin/racks/devices' },
         { path: 'admin/racks/devices', name: 'admin-devices', component: () => import('@/views/DevicesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },
         { path: 'admin/racks/device-types', name: 'admin-device-types', component: () => import('@/views/DeviceTypesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },

@@ -1,8 +1,8 @@
-import { BadgeCheck, Boxes, CircleArrowUp, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { BadgeCheck, Boxes, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
-export type ModuleKey = 'pabx_circuit' | 'fiber_circuit' | 'phpipam_import'
+export type ModuleKey = 'pabx_circuit' | 'fiber_circuit' | 'phpipam_import' | 'rack_inspection'
 export interface NavLeaf { to: string; label: string; icon: any; perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey; requiresLdapSso?: boolean }
 export interface NavItem { label: string; icon: any; to?: string; children?: NavLeaf[]; perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey; requiresLdapSso?: boolean }
 export interface NavSection { title: string; items: NavItem[] }
@@ -14,6 +14,7 @@ export const appNav: NavSection[] = [
     { to: '/fiber-circuits', label: 'Liaison Fibres', icon: Zap, perms: [['view', 'fiber_circuit']], moduleKey: 'fiber_circuit' },
     { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },
     { to: '/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']], moduleKey: 'pabx_circuit' },
+    { to: '/ronde', label: 'Ronde des baies', icon: ClipboardCheck, perms: [['view', 'rack_inspection_round']], moduleKey: 'rack_inspection' },
   ] },
   { title: 'Outils', items: [
     { to: '/tools/subnet-calculator', label: 'Calculateur de masque', icon: Calculator },
@@ -34,8 +35,11 @@ export const adminNav: NavSection[] = [
       { to: '/admin/vlans', label: 'VLAN', icon: Waypoints, superuser: true },
       { to: '/admin/custom-fields', label: 'Champs personnalisés', icon: ListPlus, superuser: true },
     ] },
-    { label: 'Import/Export', icon: Upload, superuser: true, children: [
-      { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
+    { label: 'Rondes de baies', icon: ClipboardList, superuser: true, children: [
+      { to: '/admin/rack-inspection/checklist', label: 'Checklist', icon: ClipboardList, superuser: true, moduleKey: 'rack_inspection' },
+      { to: '/admin/rack-inspection/schedules', label: 'Plannings', icon: ClipboardList, superuser: true, moduleKey: 'rack_inspection' },
+      { to: '/admin/rack-inspection/recipients', label: 'Destinataires des comptes-rendus', icon: Mail, superuser: true, moduleKey: 'rack_inspection' },
+      { to: '/admin/rack-inspection/rounds', label: 'Rondes générées', icon: ClipboardCheck, superuser: true, moduleKey: 'rack_inspection' },
     ] },
     { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
@@ -49,6 +53,9 @@ export const adminNav: NavSection[] = [
       { to: '/admin/permissions', label: 'Autorisations', icon: ShieldCheck, superuser: true },
     ] },
     { to: '/admin/audit', label: "Journal d'audit", icon: ScrollText, superuser: true },
+    { label: 'Import/Export', icon: Upload, superuser: true, children: [
+      { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
+    ] },
     { to: '/admin/updates', label: 'Mises à jour', icon: CircleArrowUp, superuser: true },
     { to: '/admin/license', label: 'Licence & Modules', icon: BadgeCheck, superuser: true },
   ] },
@@ -71,18 +78,4 @@ export function visibleNav(nav: NavSection[], auth: Gate): NavSection[] {
         .filter((i) => (i.children ? i.children.length > 0 : allowed(i, auth))),
     }))
     .filter((s) => s.items.length > 0)
-}
-
-/** Première page d'administration accessible (cible du bouton « Administration »). */
-export function adminHome(auth: Gate): string | null {
-  const nav = visibleNav(adminNav, auth)
-  const leaves = nav.flatMap((s) => s.items.flatMap((i): (string | undefined)[] => (i.children ? i.children.map((c) => c.to) : [i.to])))
-  if (leaves.includes('/admin/sites')) return '/admin/sites'
-  for (const s of nav) {
-    for (const i of s.items) {
-      const to = i.children ? i.children[0]?.to : i.to
-      if (to) return to
-    }
-  }
-  return null
 }

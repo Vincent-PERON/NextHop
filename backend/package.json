@@ -46,7 +46,9 @@
     "@types/luxon": "^3.7.5",
     "@types/net-snmp": "^3.23.0",
     "@types/node": "^22.15.18",
+    "@types/node-cron": "^3.0.11",
     "@types/nodemailer": "8.0.2",
+    "@types/pdfkit": "^0.13.9",
     "esbuild": "0.28.2",
     "eslint": "^9.26.0",
     "hot-hook": "^0.4.0",
@@ -71,8 +73,10 @@
     "luxon": "^3.7.2",
     "mysql2": "^3.24.4",
     "net-snmp": "^3.29.1",
+    "node-cron": "^3.0.3",
     "nodemailer": "10.0.10",
     "openid-client": "6.8.8",
+    "pdfkit": "^0.15.1",
     "reflect-metadata": "^0.2.2"
   },
   "hotHook": {
