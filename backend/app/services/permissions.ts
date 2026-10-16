@@ -72,8 +72,10 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     label: 'Ronde de baies',
     group: 'Rondes de baies',
     baseline: true,
-    grantable: ['add', 'change'],
+    // `cancel` est une permission dédiée, distincte de `change` : saisir une ronde n'autorise pas à l'annuler.
+    grantable: ['add', 'change', 'cancel'],
     constraintFields: ['id', 'site_id', 'status'],
+    extraActions: [{ key: 'cancel', label: 'Annuler une ronde (elle reste visible, étiquetée « annulée »)' }],
   },
 ]
 

@@ -35,9 +35,6 @@ export const adminNav: NavSection[] = [
       { to: '/admin/vlans', label: 'VLAN', icon: Waypoints, superuser: true },
       { to: '/admin/custom-fields', label: 'Champs personnalisés', icon: ListPlus, superuser: true },
     ] },
-    { label: 'Import/Export', icon: Upload, superuser: true, children: [
-      { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
-    ] },
     { label: 'Rondes de baies', icon: ClipboardList, superuser: true, children: [
       { to: '/admin/rack-inspection/checklist', label: 'Checklist', icon: ClipboardList, superuser: true, moduleKey: 'rack_inspection' },
       { to: '/admin/rack-inspection/schedules', label: 'Plannings', icon: ClipboardList, superuser: true, moduleKey: 'rack_inspection' },
@@ -56,6 +53,9 @@ export const adminNav: NavSection[] = [
       { to: '/admin/permissions', label: 'Autorisations', icon: ShieldCheck, superuser: true },
     ] },
     { to: '/admin/audit', label: "Journal d'audit", icon: ScrollText, superuser: true },
+    { label: 'Import/Export', icon: Upload, superuser: true, children: [
+      { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
+    ] },
     { to: '/admin/updates', label: 'Mises à jour', icon: CircleArrowUp, superuser: true },
     { to: '/admin/license', label: 'Licence & Modules', icon: BadgeCheck, superuser: true },
   ] },

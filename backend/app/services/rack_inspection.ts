@@ -43,6 +43,25 @@ export async function assertEntryCompletable(entry: RackInspectionRackEntry, def
   if (!Number(photoCount?.n ?? 0)) return unprocessable('Au moins une photo est requise avant de clôturer cette baie.')
 }
 
+/** Une ronde annulée est figée : plus de modification, de photo, de clôture ni de téléchargement. */
+export function assertRoundNotCancelled(round: RackInspectionRound) {
+  if (round.status === 'cancelled') return unprocessable('Cette ronde a été annulée.')
+}
+
+/**
+ * Annule une ronde (jamais supprimée : elle reste dans les rondes générées avec le statut « annulée »). Une ronde terminée
+ * ne s'annule pas (son compte-rendu existe). Idempotent. Le planificateur peut ensuite en générer une autre au prochain cycle.
+ */
+export async function cancelRound(round: RackInspectionRound, userId: number | null): Promise<RackInspectionRound> {
+  if (round.status === 'completed') return unprocessable('Une ronde terminée ne peut pas être annulée.')
+  if (round.status === 'cancelled') return round
+  round.status = 'cancelled'
+  round.cancelledAt = DateTime.now()
+  round.cancelledByUserId = userId
+  await round.save()
+  return round
+}
+
 /** Toutes les baies de la ronde doivent être `done` avant de pouvoir la clôturer. */
 export async function assertRoundCompletable(round: RackInspectionRound) {
   const pending = await RackInspectionRackEntry.query().where('round_id', round.id).whereNot('status', 'done').count('* as n').first()

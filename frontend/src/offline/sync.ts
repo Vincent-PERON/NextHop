@@ -1,10 +1,13 @@
 import { api, ApiError, uploadFile } from '@/api/client'
 import { deletePhotoBlob, getPhotoBlob, listPendingOps, removePendingOp, type PendingOp } from '@/offline/db'
+import { purgeRoundLocal } from '@/offline/rounds'
 
 export interface SyncResult {
   synced: number
   remaining: number
   blockedByAuth: boolean
+  /** Rondes annulées entre-temps (par un administrateur ou depuis un autre appareil) : leurs modifications locales ont été abandonnées. */
+  discardedRounds?: number
   error?: string
 }
 
@@ -41,7 +44,9 @@ async function runOp(op: PendingOp): Promise<void> {
 export async function syncPendingOps(): Promise<SyncResult> {
   const ops = await listPendingOps()
   let synced = 0
+  const discarded = new Set<number>()
   for (const op of ops) {
+    if (discarded.has(op.roundId)) continue // déjà purgée : ses opérations ont été retirées
     try {
       await runOp(op)
       if (op.type === 'create_photo') await deletePhotoBlob(op.clientUuid)
@@ -53,9 +58,15 @@ export async function syncPendingOps(): Promise<SyncResult> {
         // dans IndexedDB indépendamment du cookie de session et pourra être rejouée après reconnexion.
         return { synced, remaining: ops.length - synced, blockedByAuth: true }
       }
+      if (e instanceof ApiError && e.status === 422 && /annulée/i.test(e.message)) {
+        // La ronde a été annulée côté serveur : on abandonne ses modifications locales plutôt que de bloquer toute la file.
+        await purgeRoundLocal(op.roundId)
+        discarded.add(op.roundId)
+        continue
+      }
       const message = e instanceof ApiError ? e.message : 'Synchronisation interrompue (réseau indisponible ?).'
       return { synced, remaining: ops.length - synced, blockedByAuth: false, error: message }
     }
   }
-  return { synced, remaining: 0, blockedByAuth: false }
+  return { synced, remaining: 0, blockedByAuth: false, discardedRounds: discarded.size }
 }

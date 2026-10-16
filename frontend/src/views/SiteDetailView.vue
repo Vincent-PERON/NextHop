@@ -28,8 +28,8 @@ async function load() {
   site.value = await api.get(`/sites/${props.id}`)
   racks.value = (await api.get('/racks', { site_id: props.id, per_page: 200 })).data
   if (modules.rackInspectionEnabled) {
-    const rounds = await api.get<any>('/rack-inspection-rounds', { site_id: props.id, sort: '-due_date', per_page: 1 }).catch(() => ({ data: [] }))
-    lastRound.value = rounds.data?.[0] ?? null
+    const rounds = await api.get<any>('/rack-inspection-rounds', { site_id: props.id, sort: '-due_date', per_page: 10 }).catch(() => ({ data: [] }))
+    lastRound.value = (rounds.data ?? []).find((r: any) => r.status !== 'cancelled') ?? null // une ronde annulée n'est pas « la dernière ronde »
   }
 }
 onMounted(load)

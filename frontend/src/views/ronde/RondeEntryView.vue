@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { Camera, Trash2 } from 'lucide-vue-next'
+import { RouterLink, useRouter } from 'vue-router'
+import { Camera, ChevronLeft, Trash2 } from 'lucide-vue-next'
 import { addPhotoLocal, getCachedRound, removePhotoLocal, updateEntryLocal } from '@/offline/rounds'
 import { getPhotoBlob } from '@/offline/db'
 import { refreshPendingOpsCount } from '@/offline/state'
@@ -92,7 +92,8 @@ async function finishEntry() {
 
 <template>
   <template v-if="round && entry">
-    <h1 class="mb-1 text-lg font-bold">{{ entry.rack.name }}</h1>
+    <RouterLink :to="`/ronde/${round.id}`" class="mb-3 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline"><ChevronLeft :size="16" /> Retour à la ronde</RouterLink>
+    <h1 class="mb-1 text-lg font-bold">{{ round.site_name }} &gt; {{ entry.rack.name }}</h1>
     <p class="mb-4 text-sm text-slate-500">{{ entry.rack.location }}</p>
 
     <ul class="mb-4 space-y-2">

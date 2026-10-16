@@ -7,7 +7,7 @@ import RackInspectionRackEntry from '#models/rack_inspection_rack_entry'
 import RackInspectionPhoto from '#models/rack_inspection_photo'
 import RackInspectionReportSetting from '#models/rack_inspection_report_setting'
 import SmtpSetting from '#models/smtp_setting'
-import { listChecklistItems, validateChecklistValues, assertEntryCompletable, assertRoundCompletable, buildRoundPdf } from '#services/rack_inspection'
+import { listChecklistItems, validateChecklistValues, assertEntryCompletable, assertRoundCompletable, assertRoundNotCancelled, buildRoundPdf, cancelRound } from '#services/rack_inspection'
 import { sniffPhotoMime } from '#services/image'
 import { entryUpdateValidator, photoUploadValidator, roundNoopValidator } from '#validators/rack_inspection'
 import { findScoped } from '#services/access'
@@ -30,6 +30,7 @@ export default class RackInspectionRoundsController extends ResourceController {
   /** Liste des baies de la ronde + nombre de photos : téléchargée en bloc avant un départ hors-ligne. */
   async entries(ctx: HttpContext) {
     const round = await findScoped(ctx, RackInspectionRound, 'rack_inspection_round', 'view', ctx.params.id)
+    assertRoundNotCancelled(round)
     const entries = await RackInspectionRackEntry.query()
       .where('round_id', round.id)
       .preload('rack')
@@ -45,6 +46,7 @@ export default class RackInspectionRoundsController extends ResourceController {
 
   async updateEntry(ctx: HttpContext) {
     const round = await findScoped(ctx, RackInspectionRound, 'rack_inspection_round', 'change', ctx.params.id)
+    assertRoundNotCancelled(round)
     const entry = await RackInspectionRackEntry.query().where('round_id', round.id).where('id', ctx.params.entryId).first()
     if (!entry) return notFound('Baie introuvable dans cette ronde.')
     const payload = await ctx.request.validateUsing(entryUpdateValidator)
@@ -73,6 +75,7 @@ export default class RackInspectionRoundsController extends ResourceController {
   async uploadPhoto(ctx: HttpContext) {
     const { request } = ctx
     const round = await findScoped(ctx, RackInspectionRound, 'rack_inspection_round', 'change', ctx.params.id)
+    assertRoundNotCancelled(round)
     const entry = await RackInspectionRackEntry.query().where('round_id', round.id).where('id', ctx.params.entryId).first()
     if (!entry) return notFound('Baie introuvable dans cette ronde.')
     const payload = await ctx.request.validateUsing(photoUploadValidator)
@@ -120,6 +123,7 @@ export default class RackInspectionRoundsController extends ResourceController {
 
   async removePhoto(ctx: HttpContext) {
     const round = await findScoped(ctx, RackInspectionRound, 'rack_inspection_round', 'change', ctx.params.id)
+    assertRoundNotCancelled(round)
     const deleted = await RackInspectionPhoto.query()
       .where('id', ctx.params.photoId)
       .whereIn('rack_entry_id', RackInspectionRackEntry.query().where('round_id', round.id).select('id'))
@@ -128,10 +132,21 @@ export default class RackInspectionRoundsController extends ResourceController {
     return { ok: true }
   }
 
+  /** Annule la ronde (trace conservée, statut « annulée ») : elle disparaît des rondes à faire mais reste visible dans les rondes générées. */
+  async cancel(ctx: HttpContext) {
+    // Permission dédiée « cancel » (et non « change ») : l'annulation se réserve à un rôle précis ; les contraintes (ex. site) s'appliquent.
+    const round = await findScoped(ctx, RackInspectionRound, 'rack_inspection_round', 'cancel', ctx.params.id)
+    const wasCancelled = round.status === 'cancelled'
+    await cancelRound(round, ctx.auth.user?.id ?? null)
+    if (!wasCancelled) await audit(ctx, 'update', 'rack_inspection_round', round.id, { label: round.label, values: { status: 'cancelled' } })
+    return round.serialize()
+  }
+
   /** Clôture la ronde : vérifie que toutes les baies sont terminées, génère le PDF, l'envoie aux destinataires configurés. Idempotent. */
   async complete(ctx: HttpContext) {
     const round = await findScoped(ctx, RackInspectionRound, 'rack_inspection_round', 'change', ctx.params.id)
     if (round.status === 'completed') return round.serialize() // déjà clôturée : pas de double génération/envoi
+    assertRoundNotCancelled(round)
 
     await assertRoundCompletable(round)
     round.completedByUserId = ctx.auth.user?.id ?? null

@@ -70,9 +70,16 @@ function getDb(): Promise<IDBPDatabase> {
   return dbPromise
 }
 
+/**
+ * Copie « à plat » avant d'écrire dans IndexedDB : les vues manipulent la ronde via un objet réactif Vue (Proxy), que
+ * l'algorithme de clonage structuré d'IndexedDB refuse (DataCloneError) — sans cette copie, rien n'était enregistré ni
+ * mis en file d'attente. Les données de ronde sont de simples valeurs JSON (texte, nombres, booléens, listes).
+ */
+const toPlain = <T>(value: T): T => JSON.parse(JSON.stringify(value))
+
 export async function saveRound(round: CachedRound): Promise<void> {
   const db = await getDb()
-  await db.put('rounds', round)
+  await db.put('rounds', toPlain(round))
 }
 export async function getRound(id: number): Promise<CachedRound | undefined> {
   const db = await getDb()
@@ -89,7 +96,7 @@ export async function deleteRound(id: number): Promise<void> {
 
 export async function addPendingOp(op: NewPendingOp): Promise<number> {
   const db = await getDb()
-  return db.add('pendingOps', op) as Promise<number>
+  return db.add('pendingOps', toPlain(op)) as Promise<number>
 }
 export async function listPendingOps(): Promise<PendingOp[]> {
   const db = await getDb()

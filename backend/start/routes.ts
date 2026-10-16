@@ -91,6 +91,7 @@ router
         router.post('rack-inspection-rounds/:id/entries/:entryId/photos', [RackInspectionRoundsController, 'uploadPhoto']).use([requires(['change', 'rack_inspection_round']), requireModule('rack_inspection')])
         router.get('rack-inspection-rounds/:id/photos/:photoId', [RackInspectionRoundsController, 'photo']).use([requires(['view', 'rack_inspection_round']), requireModule('rack_inspection')])
         router.delete('rack-inspection-rounds/:id/photos/:photoId', [RackInspectionRoundsController, 'removePhoto']).use([requires(['change', 'rack_inspection_round']), requireModule('rack_inspection')])
+        router.post('rack-inspection-rounds/:id/cancel', [RackInspectionRoundsController, 'cancel']).use([requires(['cancel', 'rack_inspection_round']), requireModule('rack_inspection')])
         router.post('rack-inspection-rounds/:id/complete', [RackInspectionRoundsController, 'complete']).use([requires(['change', 'rack_inspection_round']), requireModule('rack_inspection'), smtpTestThrottle])
         router.post('rack-inspection-rounds/:id/resend-report', [RackInspectionRoundsController, 'resendReport']).use([requires(['change', 'rack_inspection_round']), requireModule('rack_inspection'), smtpTestThrottle])
         router.get('rack-inspection-rounds/:id/report.pdf', [RackInspectionRoundsController, 'report']).use([requires(['view', 'rack_inspection_round']), requireModule('rack_inspection')])

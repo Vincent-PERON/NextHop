@@ -29,7 +29,7 @@ async function load() {
   if (modules.rackInspectionEnabled) {
     const rounds = await listAll('rack-inspection-rounds', { sort: '-due_date' }).catch(() => [])
     const map: Record<number, any> = {}
-    for (const r of rounds) if (!map[r.site_id]) map[r.site_id] = r // trié par échéance décroissante : le premier vu par site est le plus récent
+    for (const r of rounds) if (r.status !== 'cancelled' && !map[r.site_id]) map[r.site_id] = r // trié par échéance décroissante : le premier vu par site (hors rondes annulées) est le plus récent
     lastRoundBySite.value = map
   }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ChevronRight, FolderTree, MapPin, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next'
+import { ChevronRight, FolderTree, MapPin, Pencil, Plus, Search, Trash2 } from 'lucide-vue-next'
 import { api, ApiError, listAll } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import UsageBar from '@/components/UsageBar.vue'
@@ -70,8 +70,12 @@ onMounted(async () => {
 
 // Filtre par site (arrivée depuis le lien « site » du fil d'Ariane d'une baie) : ?site_id=
 const siteFilter = computed(() => (route.query.site_id ? Number(route.query.site_id) : undefined))
-const siteFilterName = computed(() => sites.value.find((s) => s.id === siteFilter.value)?.name)
-const clearSiteFilter = () => router.push({ name: 'racks', query: { ...route.query, site_id: undefined } })
+// Le sélecteur écrit dans l'adresse (?site_id=) : le lien du fil d'Ariane d'une baie et le filtre manuel restent la même chose, et l'adresse est partageable.
+const siteSelect = computed<number | undefined>({
+  get: () => siteFilter.value,
+  set: (id) => void router.replace({ name: 'racks', query: { ...route.query, site_id: id ? String(id) : undefined } }),
+})
+const sortedSites = computed(() => [...sites.value].sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr', { numeric: true })))
 
 const filtering = computed(() => !!(q.value.trim() || statusFilter.value || roleFilter.value || siteFilter.value))
 const matches = (r: any) => {
@@ -148,6 +152,10 @@ async function remove(row: any) {
         <Search :size="14" class="pointer-events-none absolute left-2.5 top-2.5 text-slate-400" />
         <input v-model="q" class="input w-56 pl-8" placeholder="Rechercher une baie…" aria-label="Rechercher une baie" />
       </div>
+      <select v-model="siteSelect" class="input w-auto" aria-label="Site">
+        <option :value="undefined">Site : tous</option>
+        <option v-for="s in sortedSites" :key="s.id" :value="s.id">{{ s.name }}</option>
+      </select>
       <select v-model="statusFilter" class="input w-auto" aria-label="Statut">
         <option :value="undefined">Statut : tous</option>
         <option v-for="o in status" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -156,21 +164,17 @@ async function remove(row: any) {
         <option :value="undefined">Rôle : tous</option>
         <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
       </select>
-      <span v-if="siteFilter" class="badge bg-brand-50 text-brand-700">
-        Site : {{ siteFilterName ?? `#${siteFilter}` }}
-        <button type="button" class="ml-1 hover:text-brand-900" aria-label="Retirer le filtre de site" title="Retirer le filtre de site" @click="clearSiteFilter"><X :size="12" /></button>
-      </span>
     </div>
     <p v-if="error" class="p-4 text-sm text-red-600">{{ error }}</p>
     <div class="overflow-x-auto">
       <table class="w-full">
         <thead class="border-b border-slate-200 bg-surface">
-          <tr><th class="th">Nom</th><th class="th">Statut</th><th class="th">Rôle</th><th class="th">Hauteur</th><th class="th">Occupation</th><th class="th w-28" /></tr>
+          <tr><th class="th">Nom</th><th class="th">Statut</th><th class="th">Localisation</th><th class="th">Rôle</th><th class="th">Hauteur</th><th class="th">Occupation</th><th class="th w-28" /></tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-for="n in nodes" :key="n.key" class="hover:bg-slate-50" :class="n.type === 'group' ? 'bg-slate-50/60' : ''">
             <template v-if="n.type !== 'rack'">
-              <td colspan="5" class="td" :style="{ paddingLeft: 12 + n.depth * 22 + 'px' }">
+              <td colspan="6" class="td" :style="{ paddingLeft: 12 + n.depth * 22 + 'px' }">
                 <button type="button" class="inline-flex items-center gap-1.5 text-left" :aria-expanded="!collapsed.has(n.key)" @click="toggle(n.key)">
                   <ChevronRight :size="14" class="text-slate-400 transition-transform" :class="collapsed.has(n.key) ? '' : 'rotate-90'" />
                   <FolderTree v-if="n.type === 'group'" :size="14" class="text-amber-500" />
@@ -186,6 +190,7 @@ async function remove(row: any) {
             <template v-else>
               <td class="td" :style="{ paddingLeft: 12 + n.depth * 22 + 20 + 'px' }"><RouterLink :to="`/racks/${n.row.id}`" class="font-medium text-brand-600 hover:underline">{{ n.row.name }}</RouterLink></td>
               <td class="td">{{ rackStatusLabels[n.row.status] }}</td>
+              <td class="td">{{ n.row.location || '—' }}</td>
               <td class="td">{{ n.row.role?.name ?? '—' }}</td>
               <td class="td">{{ n.row.u_height }} U</td>
               <td class="td"><UsageBar class="w-56" :percent="((n.row.used_units ?? 0) / n.row.u_height) * 100" :label="`${n.row.used_units ?? 0} / ${n.row.u_height} U`" /></td>
@@ -196,7 +201,7 @@ async function remove(row: any) {
             </template>
           </tr>
           <tr v-if="!nodes.length">
-            <td colspan="6" class="td py-8 text-center text-slate-400">{{ filtering ? 'Aucune baie ne correspond.' : 'Aucun site ni baie.' }}</td>
+            <td colspan="7" class="td py-8 text-center text-slate-400">{{ filtering ? 'Aucune baie ne correspond.' : 'Aucun site ni baie.' }}</td>
           </tr>
         </tbody>
       </table>

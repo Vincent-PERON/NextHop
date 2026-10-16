@@ -7,7 +7,7 @@ import User from '#models/user'
 import RackInspectionRackEntry from '#models/rack_inspection_rack_entry'
 import { jsonColumn } from '#models/json_column'
 
-export const RACK_INSPECTION_ROUND_STATUSES = ['pending', 'in_progress', 'completed'] as const
+export const RACK_INSPECTION_ROUND_STATUSES = ['pending', 'in_progress', 'completed', 'cancelled'] as const
 export type RackInspectionRoundStatus = (typeof RACK_INSPECTION_ROUND_STATUSES)[number]
 
 /** Une occurrence de ronde (ex. « ronde d'avril ») : snapshot des baies d'un site, à une échéance donnée. */
@@ -23,6 +23,9 @@ export default class RackInspectionRound extends BaseModel {
   @column.dateTime() declare startedAt: DateTime | null
   @column.dateTime() declare completedAt: DateTime | null
   @column() declare completedByUserId: number | null
+  // Annulation (statut « cancelled ») : la ronde reste en base comme trace, avec l'auteur et la date.
+  @column.dateTime() declare cancelledAt: DateTime | null
+  @column() declare cancelledByUserId: number | null
   // Jamais sérialisée : ce champ ne doit servir qu'à écrire/lire le PDF, pas à transiter par le JSON de l'API.
   @column({ serializeAs: null }) declare reportPdf: Buffer | null
   @column.dateTime() declare reportGeneratedAt: DateTime | null
