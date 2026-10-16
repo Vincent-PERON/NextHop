@@ -71,8 +71,11 @@ services:
       UPDATE_ALLOW_LOCAL_MANIFEST: "true"
       # Le manifeste doit être signé : ce backend de développement fait confiance à la clé jetable créée par dev/sign-dev.mjs.
       UPDATE_DEV_PUBLIC_KEY_FILE: /dev-trusted/dev-public-key.pem
+      # Mise à jour automatique : dossier d'échange avec l'agent (dev/fake-agent.sh en simule un, sans toucher aux conteneurs)
+      UPDATER_DIR: /updates
     volumes:
       - ./data-dev/trusted:/dev-trusted:ro
+      - ./data-dev/updates:/updates
       - ./backend:/app
       - backend-node-modules:/app/node_modules
       - ./dev:/dev-scripts:ro

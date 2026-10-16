@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+echo "docker $*" >> "$CALLS"
+[ "${FAKE_DELAY:-0}" != 0 ] && sleep "$FAKE_DELAY"
+case "$1" in
+  run) req="$(cat)"
+       # reprend l'identifiant de la demande reçue (comme le vrai script de vérification)
+       rid="$(printf '%s' "$req" | grep -oE '"id":"[0-9a-f-]{36}"' | head -n1 | cut -d'"' -f4)"; rid="${rid:-3f2504e0-4f89-41d3-9a0c-0305e82c3301}"
+       case "${FAKE_VERIFY:-ok}" in
+         ok) echo '{"ok":true,"id":"'"$rid"'","from":"1.0.0","target":"1.1.0","type":"minor","security":false,"requires_migration":false}' ;;
+         migration) echo '{"ok":true,"id":"'"$rid"'","from":"1.0.0","target":"1.1.0","type":"minor","security":false,"requires_migration":true}' ;;
+         *) echo '{"ok":false,"error":"Cette version n'"'"'est pas proposée depuis la version installée."}'; exit 1 ;;
+       esac ;;
+  inspect)
+    case "$*" in
+      *'{{.Image}}'*) echo sha256:abc ;;
+      *State.Health*) v="$(cat "$T/running")"; if [ "$v" = "${FAKE_BROKEN:-}" ]; then echo unhealthy; else echo healthy; fi ;;
+      *Config.Env*) echo "APP_VERSION=$(cat "$T/running")"; echo "NODE_ENV=production" ;;
+    esac ;;
+  compose)
+    shift
+    [ "$1" = "--project-directory" ] && shift 2
+    case "$1" in
+      ps) echo cid123 ;;
+      pull) [ -n "${FAKE_PULL_FAIL:-}" ] && exit 1; echo "pull avec NEXTHOP_VERSION=${NEXTHOP_VERSION:-?}" >> "$CALLS" ;;
+      up) [ -n "${FAKE_UP_FAIL:-}" ] && exit 1
+          sed -n 's/^NEXTHOP_VERSION=//p' .env | head -n1 > "$T/running" ;;
+    esac ;;
+esac
+exit 0

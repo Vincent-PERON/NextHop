@@ -36,3 +36,8 @@ export const updateCheckThrottle = limiter.define('update_check', (ctx) =>
 export const backupThrottle = limiter.define('db_backup', (ctx) =>
   limiter.allowRequests(3).every('10 minutes').usingKey(`db_backup_${ctx.request.ip()}`)
 )
+
+/** Lancement d'une mise à jour automatique : action rare et lourde de conséquences. */
+export const applyUpdateThrottle = limiter.define('update_apply', (ctx) =>
+  limiter.allowRequests(3).every('10 minutes').usingKey(`update_apply_${ctx.request.ip()}`)
+)

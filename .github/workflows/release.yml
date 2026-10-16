@@ -1,0 +1,124 @@
+# Publication d'une version : un tag vX.Y.Z (sur main) construit et publie les images, puis annonce la version aux installations
+# en publiant le fichier de mises à jour SIGNÉ. La publication attend l'approbation manuelle de l'environnement « release ».
+# Mise en place (une fois) : tools/release/README.md, section « Automatisation ».
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+# Une publication à la fois, jamais interrompue en cours de route.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Contrôles avant publication
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+
+      - name: Étiquette valide, notes de version présentes, commit sur main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Étiquette invalide : $TAG"; exit 1; }
+          version="${TAG#v}"
+          [[ -f "releases/$version.md" ]] || { echo "releases/$version.md manquant : rédigez les notes de version avant d'étiqueter."; exit 1; }
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "Le commit étiqueté n'est pas dans main."; exit 1; }
+
+      - name: Tests de l'outillage de publication
+        run: node --test "tools/release/test/*.test.mjs"
+
+      - name: Le fichier de mises à jour se construit et annonce cette version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node tools/release/build-manifest.mjs --out "$RUNNER_TEMP/maj.json"
+          VERSION="${TAG#v}" MANIFEST="$RUNNER_TEMP/maj.json" node -e '
+            const m = JSON.parse(require("fs").readFileSync(process.env.MANIFEST, "utf8"))
+            if (!m.releases.some((r) => r.version === process.env.VERSION)) { console.error("Version absente du manifeste."); process.exit(1) }'
+
+      - name: Tests du module de mise à jour (logique pure)
+        working-directory: backend
+        env:
+          NODE_ENV: test
+          PORT: '3333'
+          HOST: 127.0.0.1
+          LOG_LEVEL: silent
+          SESSION_DRIVER: memory
+          LIMITER_STORE: memory
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USER: ci
+          DB_DATABASE: ci
+        run: |
+          export APP_KEY="$(openssl rand -hex 32)"
+          npm ci --ignore-scripts
+          node ace test unit --files="update_version" --files="manifest_signature" --files="backup_crypto"
+
+  publish:
+    name: Images et manifeste
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Approbation manuelle requise (réglage de l'environnement) ; les secrets ne sont lisibles que par ce job.
+    environment: release
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+
+      - name: Construire et publier les images (linux/amd64)
+        env:
+          TAG: ${{ github.ref_name }}
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          version="${TAG#v}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          backend="ghcr.io/vincent-peron/nexthop-backend:${version}"
+          web="ghcr.io/vincent-peron/nexthop-web:${version}"
+          # Le numéro de version est posé DANS l'image : l'application sait ainsi quelle version elle est (comparaison au manifeste).
+          docker build --platform linux/amd64 --build-arg "APP_VERSION=${version}" -t "$backend" ./backend
+          docker build --platform linux/amd64 -t "$web" ./frontend
+          docker push "$backend"
+          docker push "$web"
+          docker logout ghcr.io
+
+      - name: Contrôler que les paquets ne sont pas lisibles anonymement
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          for pkg in nexthop-backend nexthop-web; do
+            t=$(curl -s "https://ghcr.io/token?scope=repository:vincent-peron/${pkg}:pull" | node -pe 'JSON.parse(require("fs").readFileSync(0)).token')
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $t" -H 'Accept: application/vnd.oci.image.index.v1+json' "https://ghcr.io/v2/vincent-peron/${pkg}/manifests/${version}")
+            [[ "$code" =~ ^(401|403|404)$ ]] || { echo "ALERTE : $pkg:$version lisible sans authentification (HTTP $code). Passez le paquet en privé."; exit 1; }
+          done
+
+      - name: Signer et publier le fichier de mises à jour
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          UPDATES_DEPLOY_KEY: ${{ secrets.UPDATES_DEPLOY_KEY }}
+          UPDATES_REPO: ${{ vars.UPDATES_REPO }}
+        run: tools/release/publish-manifest.sh build

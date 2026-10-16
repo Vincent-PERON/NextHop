@@ -37,6 +37,8 @@ export default await Env.create(new URL('../', import.meta.url), {
   UPDATE_ALLOW_LOCAL_MANIFEST: Env.schema.boolean.optional(),
   /** Développement local seulement : fichier PEM d'une clé publique de test qui authentifie aussi le manifeste (ignoré hors NODE_ENV=development). */
   UPDATE_DEV_PUBLIC_KEY_FILE: Env.schema.string.optional(),
+  /** Dossier d'échange avec l'agent de mise à jour installé sur le serveur (monté dans le conteneur) ; absent = mise à jour automatique indisponible. */
+  UPDATER_DIR: Env.schema.string.optional(),
   /** Outil de sauvegarde (défaut : mariadb-dump, livré dans l'image). */
   MARIADB_DUMP_BIN: Env.schema.string.optional(),
 

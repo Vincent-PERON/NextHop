@@ -201,6 +201,15 @@ export async function getStatus(opts: { refresh?: boolean } = {}): Promise<Updat
   }
 }
 
+/**
+ * Manifeste signé mémorisé (enveloppe telle que reçue) à joindre à une demande de mise à jour automatique, et paramètres de
+ * vérification (version installée, clés de confiance, horloge) : l'agent refait les mêmes contrôles de son côté.
+ */
+export async function applyContext() {
+  const row = await loadSettings()
+  return { manifest: readCache(row) ? row.cachedManifest : null, currentVersion: deps.currentVersion(), keys: deps.trustedKeys(), now: deps.now() }
+}
+
 export async function saveSettings(input: { enabled: boolean; manifestUrl: string | null }): Promise<{ before: Record<string, unknown>; after: Record<string, unknown> }> {
   const row = await loadSettings()
   const manifestUrl = input.manifestUrl ? parseHttpsUrl(input.manifestUrl, { allowLocal: deps.allowLocal() }).toString() : null

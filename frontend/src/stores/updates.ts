@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { api } from '@/api/client'
 import { toast } from '@/composables/useUi'
-import type { UpdateStatus } from '@/composables/updateInfo'
+import type { UpdaterSummary, UpdateStatus } from '@/composables/updateInfo'
 
 const DISMISS_KEY = 'nexthop-update-dismissed'
 const SEEN_KEY = 'nexthop-last-seen-version'
@@ -61,6 +61,18 @@ export const useUpdates = defineStore('updates', {
       } catch {
         /* le module ne doit jamais gêner l'application : pas de bandeau si l'état est indisponible */
       }
+    },
+    /** Demande la mise à jour automatique (mot de passe du compte exigé). L'avancement se suit ensuite avec `pollProgress`. */
+    async apply(password: string, target: string) {
+      const res = await api.post<{ request_id: string; updater: UpdaterSummary }>('/admin/updates/apply', { password, target })
+      if (this.status) this.status.updater = res.updater
+      return res.request_id
+    },
+    /** Relit seulement l'avancement (requête légère, sans appel sortant du serveur). */
+    async pollProgress() {
+      const updater = await api.get<UpdaterSummary>('/admin/updates/progress')
+      if (this.status) this.status.updater = updater
+      return updater
     },
     async check() {
       this.status = await api.post<UpdateStatus>('/admin/updates/check', {})

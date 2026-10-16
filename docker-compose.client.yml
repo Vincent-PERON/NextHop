@@ -71,6 +71,11 @@ services:
       SCAN_CONCURRENCY: ${SCAN_CONCURRENCY:-32}
       # Adresse du manifeste de mises à jour, proposée dans Administration › Mises à jour (la vérification reste à activer)
       UPDATE_MANIFEST_URL: ${NEXTHOP_UPDATE_URL:-}
+      # Échange avec l'agent de mise à jour du serveur (updater/install.sh) : demandes déposées / avancement lu. Sans agent installé,
+      # le bouton « Mettre à jour maintenant » n'apparaît pas et la procédure manuelle reste proposée.
+      UPDATER_DIR: /updates
+    volumes:
+      - ./updates:/updates
     # pas de port publié : uniquement joignable par Caddy
     expose: ["3333"]
     networks: [data, edge]
