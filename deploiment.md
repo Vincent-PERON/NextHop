@@ -317,6 +317,22 @@ Vérifiez ensuite la connexion et quelques données. **Faites un essai de restau
 
 Faites un dump de la base de développement (`mariadb-dump`), restaurez-le comme ci-dessus, et **réutilisez le même `APP_KEY`** si vous voulez conserver les secrets déjà saisis (SMTP, LDAP, SSO) ; sinon ressaisissez-les dans l'interface.
 
+### 7.5 Sauvegarde téléchargée depuis l'application (chiffrée)
+
+La sauvegarde proposée par **Administration › Mises à jour** est **chiffrée** (AES-256-GCM) avec la phrase secrète choisie au téléchargement. NextHop ne la conserve pas : **sans elle, la sauvegarde est irrécupérable**. Notez-la dans un gestionnaire de mots de passe, copiez le fichier `.sql.gz.enc` hors du serveur, et supprimez-le de l'ordinateur qui l'a reçu une fois la mise à jour réussie.
+
+Pour la restaurer, déchiffrez-la d'abord (la phrase est demandée au clavier ; le fichier produit n'apparaît qu'une fois **toute** la sauvegarde vérifiée, une sauvegarde modifiée ou tronquée est refusée) :
+
+```bash
+cd /opt/nexthop
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" --entrypoint node -v "$PWD:/restore" backend \
+  scripts/decrypt-backup.mjs /restore/nexthop-sauvegarde-AAAAMMJJTHHMMSSZ.sql.gz.enc /restore/sauvegarde.sql.gz
+```
+
+Puis restaurez `sauvegarde.sql.gz` exactement comme au § 7.3 (en remplaçant le fichier de `gzip -dc`). Le même script existe dans le dépôt (`backend/scripts/decrypt-backup.mjs`, Node.js 18+, aucune dépendance) pour déchiffrer sur un poste sans Docker. Pensez à supprimer le `.sql.gz` déchiffré après la restauration.
+
+> Le téléchargement demande le **mot de passe local** du compte. Un super-utilisateur qui se connecte uniquement par LDAP/SSO n'en a pas de connu : définissez-lui-en un (Administration › Utilisateurs) avant d'en avoir besoin.
+
 ---
 
 ## 8. Scans réseau depuis Docker

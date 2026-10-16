@@ -36,6 +36,8 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build --chown=node:node /app/build ./
 COPY --chown=node:node docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# Déchiffrement des sauvegardes (Administration › Mises à jour) : script autonome, sans dépendance, utilisable même si l'application ne démarre plus
+COPY --chown=node:node scripts/decrypt-backup.mjs ./scripts/decrypt-backup.mjs
 RUN chmod 0555 /usr/local/bin/docker-entrypoint.sh
 USER node
 EXPOSE 3333

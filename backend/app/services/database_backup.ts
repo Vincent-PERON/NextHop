@@ -5,7 +5,7 @@ import env from '#start/env'
 import logger from '@adonisjs/core/services/logger'
 
 /**
- * Sauvegarde logique de la base (SQL compressé), produite à la demande d'un super-utilisateur avant une mise à jour.
+ * Sauvegarde logique de la base (SQL compressé, puis chiffré par backup_crypto.ts avant envoi), produite à la demande d'un super-utilisateur avant une mise à jour.
  * Le dump est diffusé directement vers le navigateur : rien n'est écrit sur le disque du conteneur (système de fichiers en
  * lecture seule) et la mémoire reste bornée. Même format que backup.sh (--databases), donc restaurable de la même façon.
  *
@@ -18,7 +18,7 @@ const SAFE_DB_NAME = /^[A-Za-z0-9_$][A-Za-z0-9_$-]*$/
 
 export function backupFilename(now = new Date()): string {
   const iso = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
-  return `nexthop-sauvegarde-${iso}.sql.gz`
+  return `nexthop-sauvegarde-${iso}.sql.gz.enc`
 }
 
 /** Démarre le dump ; résout avec le flux gzip dès que l'outil est lancé, rejette s'il est introuvable. */
@@ -65,6 +65,10 @@ export function startBackup(): Promise<Readable> {
         if (code === 0) return void gzip.end()
         logger.error({ code, stderr: stderr.slice(0, 500) }, 'sauvegarde : le dump a échoué')
         gzip.destroy(new Error('dump échoué'))
+      })
+      // Téléchargement abandonné ou chaîne interrompue : inutile de continuer à dumper la base.
+      gzip.once('close', () => {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
       })
       resolve(gzip)
     })
