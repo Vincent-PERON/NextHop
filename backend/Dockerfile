@@ -20,13 +20,18 @@ RUN cd build && npm ci --omit=dev && npm cache clean --force
 
 # ---- 2. exécution
 FROM ${NODE_IMAGE} AS runtime
+# Version de NextHop, posée à la construction de l'image (docker build --build-arg APP_VERSION=1.2.0 …) : l'application la
+# compare au manifeste de mises à jour. Vide pour une image de développement (aucune notification).
+ARG APP_VERSION=
 ENV NODE_ENV=production \
     TZ=UTC \
     HOST=0.0.0.0 \
-    PORT=3333
-# nmap et ping : scans de découverte ; tini : gestion propre des signaux et des processus enfants
+    PORT=3333 \
+    APP_VERSION=${APP_VERSION}
+# nmap et ping : scans de découverte ; tini : gestion propre des signaux et des processus enfants ;
+# mariadb-client : mariadb-dump, pour la sauvegarde de la base proposée avant une mise à jour (Administration › Mises à jour)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends nmap iputils-ping tini \
+    && apt-get install -y --no-install-recommends nmap iputils-ping tini mariadb-client \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build --chown=node:node /app/build ./

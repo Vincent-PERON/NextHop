@@ -29,6 +29,15 @@ export default await Env.create(new URL('../', import.meta.url), {
   ADMIN_INITIAL_EMAIL: Env.schema.string.optional(),
   ADMIN_INITIAL_PASSWORD: Env.schema.string.optional(),
 
+  /** Version installée (posée à la construction des images, voir Dockerfile) ; absente en développement. */
+  APP_VERSION: Env.schema.string.optional(),
+  /** Adresse du manifeste de mises à jour pré-remplie dans Administration › Mises à jour (la vérification reste à activer). */
+  UPDATE_MANIFEST_URL: Env.schema.string.optional(),
+  /** Développement local seulement : accepte un manifeste de mises à jour en http sur le réseau interne (ignoré hors NODE_ENV=development). */
+  UPDATE_ALLOW_LOCAL_MANIFEST: Env.schema.boolean.optional(),
+  /** Outil de sauvegarde (défaut : mariadb-dump, livré dans l'image). */
+  MARIADB_DUMP_BIN: Env.schema.string.optional(),
+
   SCAN_MAX_HOSTS: Env.schema.number.optional(),
   SCAN_CONCURRENCY: Env.schema.number.optional(),
 })
