@@ -37,8 +37,6 @@ export const adminNav: NavSection[] = [
     { label: 'Import/Export', icon: Upload, superuser: true, children: [
       { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
     ] },
-    { to: '/admin/license', label: 'Licence & Modules', icon: BadgeCheck, superuser: true },
-    { to: '/admin/updates', label: 'Mises à jour', icon: CircleArrowUp, superuser: true },
     { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
       { to: '/admin/racks/device-types', label: "Types d'équipement", icon: Boxes, superuser: true },
@@ -51,6 +49,8 @@ export const adminNav: NavSection[] = [
       { to: '/admin/permissions', label: 'Autorisations', icon: ShieldCheck, superuser: true },
     ] },
     { to: '/admin/audit', label: "Journal d'audit", icon: ScrollText, superuser: true },
+    { to: '/admin/updates', label: 'Mises à jour', icon: CircleArrowUp, superuser: true },
+    { to: '/admin/license', label: 'Licence & Modules', icon: BadgeCheck, superuser: true },
   ] },
 ]
 
