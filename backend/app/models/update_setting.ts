@@ -10,8 +10,10 @@ export default class UpdateSetting extends BaseModel {
   @column() declare manifestUrl: string | null
   @column.dateTime() declare lastCheckedAt: DateTime | null
   @column() declare lastError: string | null
-  /** JSON d'origine du dernier manifeste valide (revalidé à chaque lecture). */
+  /** Enveloppe signée du dernier manifeste valide, telle que reçue (signature revérifiée à chaque lecture). */
   @column() declare cachedManifest: string | null
+  /** Date d'émission (signée) du dernier manifeste accepté : sert à refuser un manifeste plus ancien (rejeu). */
+  @column.dateTime() declare manifestIssuedAt: DateTime | null
   @column() declare installedVersion: string | null
   @column.dateTime({ autoCreate: true }) declare createdAt: DateTime
   @column.dateTime({ autoCreate: true, autoUpdate: true }) declare updatedAt: DateTime | null

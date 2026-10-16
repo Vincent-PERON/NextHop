@@ -5,6 +5,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
+import { generateKeyPairSync, sign } from 'node:crypto'
 import { DateTime } from 'luxon'
 import env from '#start/env'
 import User from '#models/user'
@@ -12,10 +13,27 @@ import UpdateSetting from '#models/update_setting'
 import { SafeFetchError } from '#services/safe_fetch'
 import { allowLocalManifest, resetUpdateDeps, setUpdateDeps, checkNow } from '#services/update_service'
 import { startBackup } from '#services/database_backup'
+import { RELEASE_KEYS, trustedKeys } from '#services/manifest_keys'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
 const URL_OK = 'https://exemple.fr/nexthop/maj.json'
-const manifest = (...releases: object[]) => JSON.stringify({ schema: 1, releases })
+
+// Horloge figée et paire de clés de test : le manifeste doit être signé (voir manifest_signature.ts), la clé de l'éditeur n'est jamais utilisée ici.
+const T0 = DateTime.fromISO('2026-11-01T08:00:00Z', { zone: 'utc' })
+const KEY = generateKeyPairSync('ed25519')
+const TRUSTED = [{ kid: 'test', pem: KEY.publicKey.export({ type: 'spki', format: 'pem' }).toString() }]
+const signWith = (privateKey: typeof KEY.privateKey, payload: object, kid = 'test') => {
+  const bytes = Buffer.from(JSON.stringify(payload))
+  return JSON.stringify({
+    format: 'nexthop-manifest/1',
+    kid,
+    payload: bytes.toString('base64url'),
+    signature: sign(null, Buffer.concat([Buffer.from('nexthop-manifest/1\n'), bytes]), privateKey).toString('base64url'),
+  })
+}
+const validity = (issued: DateTime = T0.minus({ hours: 1 })) => ({ issued_at: issued.toUTC().toFormat("yyyy-MM-dd'T'HH:mm:ss'Z'"), expires_at: issued.plus({ days: 60 }).toUTC().toFormat("yyyy-MM-dd'T'HH:mm:ss'Z'") })
+const signedManifest = (releases: object[], extra: object = {}) => signWith(KEY.privateKey, { schema: 1, ...validity(), releases, ...extra })
+const manifest = (...releases: object[]) => signedManifest(releases)
 const R = (version: string, extra: object = {}) => ({ version, summary: `Version ${version}`, ...extra })
 
 /** Transaction annulée en fin de test + table des réglages vidée dans cette transaction : un réglage déjà enregistré (base de développement) ne perturbe pas les tests. */
@@ -28,6 +46,7 @@ const isolated = async () => {
 
 test.group('mises à jour', (group) => {
   group.each.setup(isolated)
+  group.each.setup(() => setUpdateDeps({ trustedKeys: () => TRUSTED, now: () => T0 }))
   group.each.teardown(() => resetUpdateDeps())
   group.each.timeout(30_000)
 
@@ -147,7 +166,7 @@ test.group('mises à jour', (group) => {
     stub('1.0.0', async () => {
       if (mode === 'down') throw new SafeFetchError("Le serveur n'a pas répondu à temps.")
       if (mode === 'garbage') return '<html>pas du json</html>'
-      if (mode === 'bad') return JSON.stringify({ schema: 1, releases: [{ version: 'x' }] })
+      if (mode === 'bad') return signedManifest([{ version: 'x' }])
       return manifest(R('1.1.0'))
     })
     await put(client, admin, { enabled: true, manifest_url: URL_OK })
@@ -177,7 +196,7 @@ test.group('mises à jour', (group) => {
 
   test('actualisation automatique : à l\'ouverture seulement si le dernier contrôle est périmé (12 h), plus tôt après une erreur (1 h)', async ({ client, assert }) => {
     const admin = await mkUser(true)
-    let now = DateTime.fromISO('2026-11-01T08:00:00Z')
+    let now = T0
     const calls = stub('1.0.0', manifest(R('1.1.0')))
     setUpdateDeps({ now: () => now })
     await put(client, admin, { enabled: true, manifest_url: URL_OK })
@@ -210,6 +229,116 @@ test.group('mises à jour', (group) => {
     await put(client, admin, { enabled: false, manifest_url: URL_OK })
     ;(await client.post('/api/admin/updates/check').loginAs(admin).withCsrfToken().json({})).assertStatus(200)
     assert.equal(calls.n, 0)
+  })
+
+  test('manifeste non signé (même contenu valide) : refusé, aucune notification', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    stub('1.0.0', JSON.stringify({ schema: 1, ...validity(), releases: [R('9.0.0')] }))
+    await put(client, admin, { enabled: true, manifest_url: URL_OK })
+    const b = await refresh(client, admin)
+    assert.match(b.last_error, /non signé/)
+    assert.isNull(b.update)
+    assert.isNull(b.manifest)
+    assert.notEqual(b.state, 'available')
+  })
+
+  test('manifeste signé par un tiers ou modifié en transit : refusé, aucune notification', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    const attacker = generateKeyPairSync('ed25519')
+    let body = signWith(attacker.privateKey, { schema: 1, ...validity(), releases: [R('9.0.0', { notes_url: 'https://pirate.exemple/' })] })
+    stub('1.0.0', () => body)
+    await put(client, admin, { enabled: true, manifest_url: URL_OK })
+    let b = await refresh(client, admin)
+    assert.match(b.last_error, /Signature du manifeste invalide/)
+    assert.isNull(b.update)
+
+    // contenu légitime altéré après signature
+    const genuine = JSON.parse(manifest(R('1.1.0')))
+    genuine.payload = Buffer.from(JSON.stringify({ schema: 1, ...validity(), releases: [R('9.0.0')] })).toString('base64url')
+    body = JSON.stringify(genuine)
+    b = await refresh(client, admin)
+    assert.match(b.last_error, /Signature du manifeste invalide/)
+    assert.isNull(b.update)
+  })
+
+  test('sans clé de confiance : aucun appel sortant, erreur explicite', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    const calls = stub('1.0.0', manifest(R('1.1.0')))
+    setUpdateDeps({ trustedKeys: () => [] })
+    await put(client, admin, { enabled: true, manifest_url: URL_OK })
+    const b = await refresh(client, admin)
+    assert.equal(calls.n, 0)
+    assert.match(b.last_error, /Aucune clé de signature/)
+    assert.isNull(b.update)
+  })
+
+  test('manifeste expiré : refusé ; le dernier manifeste valide reste affiché tant qu\'il est valable', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    let body = manifest(R('1.1.0'))
+    stub('1.0.0', () => body)
+    await put(client, admin, { enabled: true, manifest_url: URL_OK })
+    assert.equal((await refresh(client, admin)).state, 'available')
+
+    body = signedManifest([R('1.2.0')], validity(T0.minus({ days: 70 })))
+    const b = await refresh(client, admin)
+    assert.match(b.last_error, /expiré/)
+    assert.equal(b.update.target, '1.1.0', 'le manifeste valide précédent est conservé')
+  })
+
+  test('rejeu : un manifeste authentique mais plus ancien que le dernier reçu est refusé (ancien correctif de sécurité non masqué)', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    const older = signedManifest([R('1.0.0')], validity(T0.minus({ days: 10 })))
+    const newer = signedManifest([R('1.0.1', { security: true })], validity(T0.minus({ days: 1 })))
+    let body = newer
+    stub('1.0.0', () => body)
+    await put(client, admin, { enabled: true, manifest_url: URL_OK })
+    assert.equal((await refresh(client, admin)).update.target, '1.0.1')
+
+    body = older // un attaquant sert l'ancien manifeste (qui ne mentionne pas 1.0.1)
+    const b = await refresh(client, admin)
+    assert.match(b.last_error, /plus ancien/)
+    assert.equal(b.update.target, '1.0.1')
+    assert.isTrue(b.update.security)
+
+    body = newer // le même manifeste (ou un plus récent) reste accepté
+    assert.isNull((await refresh(client, admin)).last_error)
+  })
+
+  test('authenticité affichée : clé, date d\'émission et d\'expiration du manifeste vérifié', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    stub('1.0.0', manifest(R('1.1.0')))
+    await put(client, admin, { enabled: true, manifest_url: URL_OK })
+    const b = await refresh(client, admin)
+    assert.equal(b.manifest.key_id, 'test')
+    assert.equal(DateTime.fromISO(b.manifest.issued_at).toMillis(), T0.minus({ hours: 1 }).toMillis())
+    assert.equal(DateTime.fromISO(b.manifest.expires_at).toMillis(), T0.minus({ hours: 1 }).plus({ days: 60 }).toMillis())
+  })
+
+  test('le cache est revérifié à la lecture : clé retirée ou manifeste devenu expiré = plus de notification', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    stub('1.0.0', manifest(R('1.1.0')))
+    await put(client, admin, { enabled: true, manifest_url: URL_OK })
+    assert.equal((await refresh(client, admin)).state, 'available')
+
+    setUpdateDeps({ trustedKeys: () => [{ kid: 'autre', pem: generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString() }], fetchText: async () => { throw new SafeFetchError('Connexion impossible au serveur de mises à jour.') } })
+    let b = (await client.get('/api/admin/updates').loginAs(admin)).body()
+    assert.isNull(b.update)
+    assert.isNull(b.manifest)
+
+    setUpdateDeps({ trustedKeys: () => TRUSTED, now: () => T0.plus({ days: 61 }) })
+    b = (await client.get('/api/admin/updates').loginAs(admin)).body()
+    assert.isNull(b.update, 'manifeste expiré : on n\'affirme plus rien')
+    assert.match(b.last_error, /Connexion impossible|plus valide/)
+  })
+
+  test('changer l\'adresse efface aussi la mémoire anti-rejeu', async ({ client, assert }) => {
+    const admin = await mkUser(true)
+    stub('1.0.0', manifest(R('1.1.0')))
+    await put(client, admin, { enabled: true, manifest_url: URL_OK })
+    await refresh(client, admin)
+    assert.isNotNull((await UpdateSetting.findOrFail(1)).manifestIssuedAt)
+    await put(client, admin, { enabled: true, manifest_url: 'https://autre.exemple.fr/maj.json' })
+    assert.isNull((await UpdateSetting.findOrFail(1)).manifestIssuedAt)
   })
 
   test('changer l\'adresse efface le résultat de l\'ancienne source', async ({ client, assert }) => {
@@ -322,5 +451,32 @@ test.group('mises à jour — sauvegarde de la base', (group) => {
     assert.equal(res.header('content-type'), 'application/gzip')
     const log = await db.from('audit_logs').where('entity_type', 'database_backup').orderBy('id', 'desc').first()
     assert.equal(log.user_id, admin.id)
+  })
+})
+
+test.group('mises à jour — clés de confiance', (group) => {
+  group.each.teardown(() => {
+    env.set('NODE_ENV', 'test')
+    env.set('UPDATE_DEV_PUBLIC_KEY_FILE', undefined as any)
+  })
+
+  const devKeyFile = () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'nexthop-key-')), 'dev.pem')
+    writeFileSync(file, KEY.publicKey.export({ type: 'spki', format: 'pem' }))
+    return file
+  }
+
+  test('seule la clé de l\'éditeur est acceptée par défaut, même si un fichier de clé de test est indiqué', ({ assert }) => {
+    env.set('UPDATE_DEV_PUBLIC_KEY_FILE', devKeyFile())
+    assert.deepEqual(trustedKeys().map((k) => k.kid), RELEASE_KEYS.map((k) => k.kid))
+    assert.isAbove(RELEASE_KEYS.length, 0)
+  })
+
+  test('la clé de test n\'est reconnue qu\'en développement', ({ assert }) => {
+    env.set('NODE_ENV', 'development')
+    env.set('UPDATE_DEV_PUBLIC_KEY_FILE', devKeyFile())
+    assert.include(trustedKeys().map((k) => k.kid), 'dev')
+    env.set('UPDATE_DEV_PUBLIC_KEY_FILE', '/chemin/inexistant.pem')
+    assert.notInclude(trustedKeys().map((k) => k.kid), 'dev')
   })
 })
