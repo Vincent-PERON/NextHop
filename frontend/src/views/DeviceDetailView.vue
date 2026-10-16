@@ -184,7 +184,7 @@ function openLog() {
     <!-- ---- Journal des modifications -->
     <div v-show="tab === 'log'" class="card">
       <table class="w-full">
-        <thead class="border-b border-slate-200 bg-slate-50"><tr><th class="th">Date</th><th class="th">Utilisateur</th><th class="th">Action</th><th class="th">Détails</th></tr></thead>
+        <thead class="border-b border-slate-200 bg-surface"><tr><th class="th">Date</th><th class="th">Utilisateur</th><th class="th">Action</th><th class="th">Détails</th></tr></thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-for="l in logRows" :key="l.id">
             <td class="td whitespace-nowrap">{{ fmtDate(l.created_at) }}</td>

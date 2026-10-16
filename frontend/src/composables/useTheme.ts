@@ -2,7 +2,7 @@ import { ref } from 'vue'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 const KEY = 'nexthop-theme'
-const META_COLOR = { light: '#faf9f5', dark: '#1e1f22' }
+const META_COLOR = { light: '#f3f5f7', dark: '#0c1013' }
 
 const query = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
 

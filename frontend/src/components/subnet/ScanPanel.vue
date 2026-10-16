@@ -62,7 +62,7 @@ async function importSelected() {
 
         <div v-if="hits.length" class="overflow-x-auto rounded border border-slate-200">
           <table class="w-full">
-            <thead class="border-b border-slate-200 bg-slate-50">
+            <thead class="border-b border-slate-200 bg-surface">
               <tr>
                 <th v-if="!isStatus" class="th w-10" />
                 <th class="th">Adresse</th><th class="th">Nom d'hôte</th><th v-if="!isStatus" class="th">MAC</th><th class="th">{{ isStatus ? 'État' : 'Statut' }}</th>

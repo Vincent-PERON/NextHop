@@ -74,7 +74,7 @@ const ipOf = (row: any) => row.changes?.label ?? row.changes?.values?.ip ?? row.
     <p v-if="error" class="p-4 text-sm text-red-600">{{ error }}</p>
     <div class="overflow-x-auto">
       <table class="w-full">
-        <thead class="border-b border-slate-200 bg-slate-50">
+        <thead class="border-b border-slate-200 bg-surface">
           <tr><th class="th">Date</th><th class="th">Utilisateur</th><th class="th">Action</th><th class="th">Adresse IP</th><th class="th">Détails</th></tr>
         </thead>
         <tbody class="divide-y divide-slate-100">

@@ -50,7 +50,7 @@ const rows = computed(() =>
     <h2 class="border-b border-slate-200 px-4 py-2 font-semibold sm:px-6 lg:px-8">Tableau des masques de sous-réseau</h2>
     <div class="max-h-[28rem] overflow-y-auto">
       <table class="w-full">
-        <thead class="sticky top-0 border-b border-slate-200 bg-slate-50">
+        <thead class="sticky top-0 border-b border-slate-200 bg-surface">
           <tr><th class="th">CIDR</th><th class="th">Masque</th><th class="th">Masque générique</th><th class="th">Adresses</th><th class="th">Hôtes utilisables</th></tr>
         </thead>
         <tbody class="divide-y divide-slate-100 font-mono text-sm">
