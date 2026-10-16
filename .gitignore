@@ -9,6 +9,10 @@ build/
 /data/
 # Bac à sable de l'environnement de test (docker-compose.dev.yml) : copie de la base, jamais commitée
 /data-dev/
+# Manifeste de test signé, généré par dev/sign-dev.mjs
+/dev/manifest/maj.json
+# Clés privées : jamais dans le dépôt (la clé publique de l'éditeur, elle, est dans backend/app/services/manifest_keys.ts)
+*private-key*.pem
 
 # Fichier de verrouillage vide à la racine (aucun package.json ici)
 /package-lock.json

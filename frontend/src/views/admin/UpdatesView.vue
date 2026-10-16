@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { CircleArrowUp, CircleCheck, Clock, Copy, Download, History, Info, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-vue-next'
+import { CircleArrowUp, CircleCheck, Clock, Copy, Download, History, Info, RefreshCw, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-vue-next'
 import { ApiError } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import { useUpdates } from '@/stores/updates'
@@ -106,6 +106,9 @@ const fmtDateTime = (iso: string | null) =>
           <p v-else-if="status.state === 'unreachable'" class="flex items-center gap-1.5 font-semibold text-amber-700"><TriangleAlert :size="18" /> Mise à jour directe impossible</p>
           <p v-else class="flex items-center gap-1.5 text-slate-600"><Clock :size="18" /> Pas encore vérifié</p>
           <p v-if="status.enabled" class="mt-1 text-xs text-slate-500">Dernière vérification : {{ fmtDateTime(status.last_checked_at) }}</p>
+          <p v-if="status.manifest" class="mt-1 flex items-center gap-1 text-xs text-green-700" :title="'Clé ' + status.manifest.key_id + ' · valable jusqu\'au ' + fmtDate(status.manifest.expires_at)">
+            <ShieldCheck :size="14" /> Fichier authentifié (signature de l'éditeur)
+          </p>
         </div>
       </div>
       <p v-if="status.state === 'unknown_version'" class="mt-4 text-sm text-slate-600">
@@ -222,7 +225,8 @@ const fmtDateTime = (iso: string | null) =>
       <h2 class="text-base font-semibold text-slate-900">Vérification des nouvelles versions</h2>
       <p class="mt-1 text-sm text-slate-600">
         Désactivée par défaut. Une fois activée, NextHop lit de temps en temps le fichier de mises à jour publié à l'adresse ci-dessous (en https) et lui
-        indique seulement sa version installée. Aucune autre donnée n'est envoyée.
+        indique seulement sa version installée. Aucune autre donnée n'est envoyée. Le fichier doit être <strong>signé par l'éditeur</strong> : un fichier non
+        signé, modifié, expiré ou plus ancien que le précédent est refusé et ne déclenche aucune notification.
       </p>
       <form class="mt-4 space-y-4" @submit.prevent="save">
         <label class="flex items-center gap-3">

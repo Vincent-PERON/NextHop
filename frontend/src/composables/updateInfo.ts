@@ -65,6 +65,8 @@ export interface UpdateStatus {
   default_manifest_url: string | null
   last_checked_at: string | null
   last_error: string | null
+  /** Authenticité du manifeste affiché (signature vérifiée par le serveur). */
+  manifest: { key_id: string; issued_at: string; expires_at: string } | null
   state: 'disabled' | 'unknown_version' | 'not_checked' | 'up_to_date' | 'available' | 'unreachable'
   update: UpdateAssessment | null
   history: { from_version: string | null; to_version: string; applied_at: string }[]

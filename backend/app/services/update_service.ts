@@ -5,6 +5,8 @@ import UpdateSetting from '#models/update_setting'
 import UpdateHistory from '#models/update_history'
 import { fetchText, parseHttpsUrl, SafeFetchError } from '#services/safe_fetch'
 import { assess, ManifestError, parseManifest, parseSemver, type Assessment, type Manifest } from '#services/update_version'
+import { NO_KEYS_MESSAGE, SignatureError, verifySignedManifest, type TrustedKey } from '#services/manifest_signature'
+import { trustedKeys } from '#services/manifest_keys'
 
 /**
  * Module de mise à jour (phase 1 : assistée). L'application détecte les nouvelles versions et accompagne l'administrateur,
@@ -13,6 +15,9 @@ import { assess, ManifestError, parseManifest, parseSemver, type Assessment, typ
  *
  * Seul appel sortant : la lecture du manifeste JSON publié par l'éditeur, désactivée tant qu'un super-utilisateur ne l'a
  * pas activée. La requête n'envoie que la version installée (en-tête User-Agent) — aucun identifiant, aucune donnée métier.
+ *
+ * Le manifeste doit être SIGNÉ par l'éditeur (Ed25519, voir manifest_signature.ts) : un fichier non signé, mal signé,
+ * expiré ou plus ancien que le dernier reçu est refusé et ne produit aucune notification.
  */
 
 const STALE_AFTER_HOURS = 12
@@ -24,6 +29,8 @@ export interface UpdateDeps {
   /** Dérogation de développement local (voir allowLocalManifest). */
   allowLocal: () => boolean
   now: () => DateTime
+  /** Clés publiques de l'éditeur qui authentifient le manifeste. */
+  trustedKeys: () => TrustedKey[]
   currentVersion: () => string | null
   defaultManifestUrl: () => string | null
 }
@@ -38,6 +45,7 @@ const defaultDeps: UpdateDeps = {
   fetchText: (url, userAgent) => fetchText(url, { userAgent, allowLocal: allowLocalManifest() }),
   allowLocal: allowLocalManifest,
   now: () => DateTime.now(),
+  trustedKeys,
   currentVersion: () => env.get('APP_VERSION')?.trim() || null,
   defaultManifestUrl: () => env.get('UPDATE_MANIFEST_URL')?.trim() || null,
 }
@@ -63,10 +71,22 @@ async function loadSettings(): Promise<UpdateSetting> {
 
 const effectiveUrl = (row: UpdateSetting) => row.manifestUrl ?? deps.defaultManifestUrl()
 
-function readCache(row: UpdateSetting): Manifest | null {
+interface Cached {
+  manifest: Manifest
+  kid: string
+  issuedAt: DateTime
+  expiresAt: DateTime
+}
+
+/**
+ * Relit le dernier manifeste reçu en REVÉRIFIANT la signature et la validité : une clé retirée ou un manifeste devenu expiré
+ * ne servent plus à affirmer qu'on est « à jour ».
+ */
+function readCache(row: UpdateSetting): Cached | null {
   if (!row.cachedManifest) return null
   try {
-    return parseManifest(JSON.parse(row.cachedManifest))
+    const v = verifySignedManifest(row.cachedManifest, deps.trustedKeys(), deps.now())
+    return { manifest: parseManifest(v.payload), kid: v.kid, issuedAt: v.issuedAt, expiresAt: v.expiresAt }
   } catch {
     return null
   }
@@ -86,15 +106,19 @@ async function doCheck(): Promise<UpdateSetting> {
   if (!row.enabled || !url) return row
 
   try {
+    // Sans clé de confiance, rien ne pourrait être authentifié : on ne contacte même pas le serveur.
+    const keys = deps.trustedKeys()
+    if (!keys.length) throw new SignatureError(NO_KEYS_MESSAGE)
     const body = await deps.fetchText(url, `NextHop/${deps.currentVersion() ?? 'dev'}`)
-    let json: unknown
-    try {
-      json = JSON.parse(body)
-    } catch {
-      throw new ManifestError("Manifeste invalide : le fichier n'est pas du JSON valide.")
+    const verified = verifySignedManifest(body, keys, deps.now())
+    parseManifest(verified.payload) // valide le contenu (lève ManifestError)
+    // Anti-rejeu : un manifeste authentique mais plus ancien que le dernier reçu pourrait cacher une version corrective.
+    if (row.manifestIssuedAt && verified.issuedAt.toSeconds() < Math.floor(row.manifestIssuedAt.toSeconds())) {
+      throw new ManifestError("Manifeste refusé : il est plus ancien que celui déjà reçu (possible rejeu d'une ancienne version).")
     }
-    parseManifest(json) // valide (lève ManifestError) ; on garde le JSON d'origine, relu et revalidé à chaque lecture du cache
-    row.cachedManifest = JSON.stringify(json)
+    // On garde l'enveloppe signée telle que reçue : elle est revérifiée à chaque lecture du cache.
+    row.cachedManifest = body
+    row.manifestIssuedAt = verified.issuedAt
     row.lastError = null
   } catch (e) {
     // Messages des erreurs prévues (réseau, format) affichés tels quels ; toute autre erreur reste dans les journaux.
@@ -134,6 +158,8 @@ export interface UpdateStatus {
   default_manifest_url: string | null
   last_checked_at: string | null
   last_error: string | null
+  /** Authenticité du manifeste affiché (signature vérifiée) ; null tant qu'aucun manifeste valide n'a été reçu. */
+  manifest: { key_id: string; issued_at: string; expires_at: string } | null
   state: 'disabled' | 'unknown_version' | 'not_checked' | 'up_to_date' | 'available' | 'unreachable'
   update: Assessment | null
   history: { from_version: string | null; to_version: string; applied_at: string }[]
@@ -148,8 +174,10 @@ export async function getStatus(opts: { refresh?: boolean } = {}): Promise<Updat
 
   const current = deps.currentVersion()
   const known = !!parseSemver(current)
-  const manifest = readCache(row)
-  const assessment = manifest ? assess(current, manifest) : null
+  const cached = readCache(row)
+  const assessment = cached ? assess(current, cached.manifest) : null
+  // Un manifeste mémorisé qui ne passe plus la vérification (expiré, clé retirée) doit se voir, pas passer pour « jamais vérifié ».
+  const lastError = row.lastError ?? (row.cachedManifest && !cached ? 'Le dernier manifeste reçu n\'est plus valide (expiré ou clé de signature retirée).' : null)
 
   let state: UpdateStatus['state']
   if (!row.enabled || !url) state = 'disabled'
@@ -165,7 +193,8 @@ export async function getStatus(opts: { refresh?: boolean } = {}): Promise<Updat
     manifest_url: row.manifestUrl,
     default_manifest_url: deps.defaultManifestUrl(),
     last_checked_at: row.lastCheckedAt?.toISO() ?? null,
-    last_error: row.lastError,
+    last_error: lastError,
+    manifest: cached ? { key_id: cached.kid, issued_at: cached.issuedAt.toISO()!, expires_at: cached.expiresAt.toISO()! } : null,
     state,
     update: assessment && assessment.state !== 'up_to_date' ? assessment : null,
     history: history.map((h) => ({ from_version: h.fromVersion, to_version: h.toVersion, applied_at: h.appliedAt.toISO()! })),
@@ -182,6 +211,7 @@ export async function saveSettings(input: { enabled: boolean; manifestUrl: strin
   // Autre source = autre manifeste : l'ancien résultat ne doit pas être présenté comme celui de la nouvelle adresse.
   if (urlChanged) {
     row.cachedManifest = null
+    row.manifestIssuedAt = null
     row.lastCheckedAt = null
     row.lastError = null
   }

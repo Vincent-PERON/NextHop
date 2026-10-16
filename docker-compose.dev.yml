@@ -2,6 +2,7 @@
 # Le code est monté depuis l'hôte : toute modification est visible sans reconstruire (Vite pour l'interface, redémarrage automatique de l'API).
 #
 #   cp -a data/mariadb data-dev/mariadb          # une fois (base arrêtée) : bac à sable à partir de vos données
+#   node dev/sign-dev.mjs                        # signe le manifeste de test (dev/maj.source.json) avec une clé jetable ; à refaire après chaque modification
 #   docker compose -f docker-compose.dev.yml up -d
 #   → http://localhost:5173  (mêmes comptes que votre base ; migrations appliquées au démarrage)
 #   docker compose -f docker-compose.dev.yml logs -f backend web
@@ -63,12 +64,15 @@ services:
       DB_PASSWORD: ${MARIADB_PASSWORD}
       DB_DATABASE: ipam
       CORS_ORIGINS: ""
-      # Module de mise à jour : version simulée et manifeste servi par le conteneur « manifest » (dev/manifest/maj.json).
+      # Module de mise à jour : version simulée et manifeste servi par le conteneur « manifest » (dev/manifest/maj.json, signé par dev/sign-dev.mjs).
       # Modifiez ce fichier pour « publier » une version, puis Administration › Mises à jour › Vérifier maintenant.
       APP_VERSION: ${DEV_APP_VERSION:-1.0.0}
       UPDATE_MANIFEST_URL: http://manifest:8080/maj.json
       UPDATE_ALLOW_LOCAL_MANIFEST: "true"
+      # Le manifeste doit être signé : ce backend de développement fait confiance à la clé jetable créée par dev/sign-dev.mjs.
+      UPDATE_DEV_PUBLIC_KEY_FILE: /dev-trusted/dev-public-key.pem
     volumes:
+      - ./data-dev/trusted:/dev-trusted:ro
       - ./backend:/app
       - backend-node-modules:/app/node_modules
       - ./dev:/dev-scripts:ro
@@ -91,7 +95,7 @@ services:
     ports:
       - "127.0.0.1:5173:5173"
 
-  # Sert dev/manifest/maj.json (le « fichier de mises à jour » de l'éditeur) sur http://manifest:8080/maj.json
+  # Sert dev/manifest/maj.json, généré et signé par « node dev/sign-dev.mjs » depuis dev/maj.source.json (le « fichier de mises à jour » de l'éditeur) sur http://manifest:8080/maj.json
   manifest:
     image: caddy:2.10-alpine
     command: ["caddy", "file-server", "--root", "/srv", "--listen", ":8080"]
