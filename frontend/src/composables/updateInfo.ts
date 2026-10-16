@@ -57,6 +57,37 @@ export interface UpdateAssessment {
   releases: UpdateRelease[]
 }
 
+export type UpdatePhase = 'queued' | 'verifying' | 'backup' | 'pull' | 'restart' | 'health' | 'done' | 'failed' | 'rolled_back'
+
+export interface UpdaterProgress {
+  id: string
+  from: string | null
+  target: string
+  phase: UpdatePhase
+  message: string
+  started_at: string | null
+  updated_at: string | null
+  backup_file: string | null
+  rollback: 'automatic' | 'manual' | 'none' | null
+  final: boolean
+}
+
+/** Agent de mise à jour du serveur : `available` = installé et en vie ; `busy` = une mise à jour est demandée ou en cours. */
+export interface UpdaterSummary {
+  available: boolean
+  busy: boolean
+  progress: UpdaterProgress | null
+}
+
+/** Étapes affichées pendant une mise à jour automatique, dans l'ordre. */
+export const updateSteps: { phase: UpdatePhase; label: string }[] = [
+  { phase: 'verifying', label: 'Vérification de la demande' },
+  { phase: 'backup', label: 'Sauvegarde de la base de données' },
+  { phase: 'pull', label: 'Téléchargement des nouvelles images' },
+  { phase: 'restart', label: "Redémarrage de l'application" },
+  { phase: 'health', label: 'Vérification du démarrage' },
+]
+
 export interface UpdateStatus {
   current_version: string | null
   version_known: boolean
@@ -70,6 +101,7 @@ export interface UpdateStatus {
   state: 'disabled' | 'unknown_version' | 'not_checked' | 'up_to_date' | 'available' | 'unreachable'
   update: UpdateAssessment | null
   history: { from_version: string | null; to_version: string; applied_at: string }[]
+  updater: UpdaterSummary
 }
 
 /** Commandes de mise à jour d'une installation livrée en images (voir deploiment.md, « Mettre à jour »). */

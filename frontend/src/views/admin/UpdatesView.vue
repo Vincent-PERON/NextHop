@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { CircleArrowUp, CircleCheck, Clock, Copy, Download, History, Info, RefreshCw, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-vue-next'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { CircleArrowUp, CircleCheck, CircleX, Clock, Copy, Download, History, Info, LoaderCircle, RefreshCw, Rocket, ShieldAlert, ShieldCheck, TriangleAlert, Undo2 } from 'lucide-vue-next'
 import { ApiError, downloadPost } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import { useUpdates } from '@/stores/updates'
-import { downtimeLabels, typeInfo, updateCommands } from '@/composables/updateInfo'
+import { downtimeLabels, typeInfo, updateCommands, updateSteps } from '@/composables/updateInfo'
 import { toast } from '@/composables/useUi'
 
 const updates = useUpdates()
@@ -37,10 +37,79 @@ function syncForm() {
   url.value = status.value?.manifest_url ?? ''
 }
 
+// --- Mise à jour automatique (agent installé sur le serveur)
+const updater = computed(() => status.value?.updater ?? null)
+const applyPassword = ref('')
+const applying = ref(false)
+const applyError = ref('')
+const watchId = ref('') // demande lancée depuis cet écran : on ne montre que SON avancement, jamais celui d'une mise à jour passée
+const unreachable = ref(false) // l'application redémarre : les requêtes échouent un moment, c'est normal
+const needsReload = ref(false)
+let timer: ReturnType<typeof setInterval> | null = null
+let failures = 0
+
+const progress = computed(() => updater.value?.progress ?? null)
+// Avancement à afficher : celle de la demande suivie, ou une mise à jour en cours lancée d'ailleurs (autre onglet, autre administrateur).
+const shown = computed(() => {
+  const p = progress.value
+  if (!p) return null
+  if (watchId.value) return p.id === watchId.value ? p : null
+  return p.final ? null : p
+})
+const waitingAgent = computed(() => !!watchId.value && !shown.value && !!updater.value?.busy)
+const stepIndex = computed(() => Math.max(0, updateSteps.findIndex((x) => x.phase === shown.value?.phase)))
+
+function stopPolling() {
+  if (timer) clearInterval(timer)
+  timer = null
+}
+async function tick() {
+  try {
+    const res = await updates.pollProgress()
+    unreachable.value = false
+    failures = 0
+    const p = res.progress
+    if (p && p.final && (!watchId.value || p.id === watchId.value)) {
+      stopPolling()
+      if (p.phase === 'done') {
+        await updates.refresh(true)
+        needsReload.value = true
+        toast('NextHop a été mis à jour.')
+      }
+    }
+  } catch {
+    // Redémarrage en cours (502, coupure) : on continue d'essayer, mais pas indéfiniment.
+    unreachable.value = true
+    if (++failures > 200) stopPolling()
+  }
+}
+function startPolling() {
+  if (timer) return
+  failures = 0
+  timer = setInterval(tick, 3000)
+}
+onUnmounted(stopPolling)
+
+async function applyNow() {
+  if (!u.value?.target || applying.value) return
+  applyError.value = ''
+  applying.value = true
+  try {
+    watchId.value = await updates.apply(applyPassword.value, u.value.target)
+    applyPassword.value = ''
+    startPolling()
+  } catch (e) {
+    applyError.value = e instanceof ApiError ? e.message : 'Demande impossible.'
+  } finally {
+    applying.value = false
+  }
+}
+
 onMounted(async () => {
   await updates.refresh(true)
   syncForm()
   loading.value = false
+  if (updater.value?.busy) startPolling()
 })
 
 async function save() {
@@ -94,6 +163,8 @@ async function downloadBackup() {
     backupBusy.value = false
   }
 }
+
+const reload = () => window.location.reload()
 
 async function copyCommands() {
   try {
@@ -152,6 +223,40 @@ const fmtDateTime = (iso: string | null) =>
       <p v-if="status.last_error" class="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
         <TriangleAlert :size="16" class="mt-0.5 shrink-0" /> La dernière vérification a échoué : {{ status.last_error }}
       </p>
+    </section>
+
+    <!-- Avancement de la mise à jour automatique : hors de la carte « mise à jour disponible », qui disparaît une fois la version installée -->
+    <section v-if="shown || waitingAgent" class="card p-6" role="status" aria-live="polite">
+      <h2 class="flex items-center gap-2 text-base font-semibold text-slate-900"><Rocket :size="18" /> Mise à jour automatique{{ shown ? ` vers ${shown.target}` : '' }}</h2>
+      <div class="mt-4">
+      <p v-if="waitingAgent" class="flex items-center gap-2 text-slate-700"><LoaderCircle :size="16" class="animate-spin" /> Demande transmise à l'agent…</p>
+      <ol v-else-if="shown && !shown.final" class="space-y-1.5">
+        <li v-for="(st, i) in updateSteps" :key="st.phase" class="flex items-center gap-2" :class="i < stepIndex ? 'text-green-700' : i === stepIndex ? 'font-semibold text-slate-900' : 'text-slate-400'">
+          <CircleCheck v-if="i < stepIndex" :size="16" />
+          <LoaderCircle v-else-if="i === stepIndex" :size="16" class="animate-spin" />
+          <span v-else class="inline-block h-4 w-4 rounded-full border border-slate-300" />
+          {{ st.label }}
+        </li>
+      </ol>
+      <p v-if="shown && !shown.final && unreachable" class="mt-2 text-xs text-slate-500">L'application redémarre : l'écran se reconnecte tout seul.</p>
+
+      <div v-if="shown?.final" class="rounded-lg border px-4 py-3" :class="shown.phase === 'done' ? 'border-green-200 bg-green-50 text-green-800' : shown.phase === 'rolled_back' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-red-200 bg-red-50 text-red-800'">
+        <p class="flex items-center gap-1.5 font-semibold">
+          <CircleCheck v-if="shown.phase === 'done'" :size="16" />
+          <Undo2 v-else-if="shown.phase === 'rolled_back'" :size="16" />
+          <CircleX v-else :size="16" />
+          {{ shown.phase === 'done' ? 'Mise à jour terminée' : shown.phase === 'rolled_back' ? 'Mise à jour annulée' : 'Mise à jour échouée' }}
+        </p>
+        <p class="mt-1 text-sm">{{ shown.message }}</p>
+        <p v-if="shown.rollback === 'manual'" class="mt-2 text-sm">
+          <strong class="font-semibold">Action nécessaire :</strong> restaurez la sauvegarde
+          <span v-if="shown.backup_file" class="font-mono text-xs">{{ shown.backup_file }}</span>
+          (dossier <span class="font-mono text-xs">backups/</span> du serveur) en suivant la procédure de restauration du guide, puis remettez la version <span class="font-mono text-xs">{{ shown.from }}</span> dans <span class="font-mono text-xs">.env</span>.
+        </p>
+        <p v-else-if="shown.backup_file" class="mt-1 text-xs">Sauvegarde faite avant la mise à jour : <span class="font-mono">{{ shown.backup_file }}</span> (dossier backups/ du serveur).</p>
+        <button v-if="needsReload && shown.phase === 'done'" type="button" class="btn-primary btn-sm mt-3" @click="reload">Recharger la page</button>
+      </div>
+      </div>
     </section>
 
     <!-- Mise à jour disponible -->
@@ -259,13 +364,41 @@ const fmtDateTime = (iso: string | null) =>
               <input v-model="acknowledged" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300" />
               <span>J'ai lu les notes ci-dessus et je dispose d'une sauvegarde de la base.</span>
             </label>
-            <div v-if="showCommands" class="mt-2">
-              <div class="relative">
-                <pre class="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 pr-12 font-mono text-xs leading-relaxed text-slate-800">{{ commands }}</pre>
-                <button type="button" class="btn-default btn-sm absolute right-2 top-2" aria-label="Copier les commandes" @click="copyCommands"><Copy :size="12" /></button>
-              </div>
-              <p class="mt-2 text-slate-600">À lancer par un administrateur du serveur. NextHop ne se met pas à jour seul : il n'a aucun accès à Docker.</p>
+            <!-- Automatique : l'agent du serveur fait le travail ; l'application ne fait que demander -->
+            <div v-if="updater?.available" class="mt-3 rounded-lg border border-brand-200 bg-brand-50/50 p-4">
+              <p class="flex items-center gap-1.5 font-semibold text-slate-900"><Rocket :size="16" /> Mise à jour automatique</p>
+              <p class="mt-1 text-slate-600">
+                L'agent installé sur le serveur sauvegarde la base, télécharge NextHop {{ u?.target }}, redémarre l'application et vérifie qu'elle fonctionne.
+                {{ u?.downtime ? downtimeLabels[u.downtime] + '.' : '' }}
+              </p>
+
+              <!-- Lancement -->
+              <form v-if="!updater.busy && !shown && !waitingAgent" class="mt-3 max-w-md space-y-3" autocomplete="off" @submit.prevent="applyNow">
+                <p v-if="needsAck && !acknowledged" class="text-xs text-amber-800">Cochez d'abord la confirmation ci-dessus.</p>
+                <div>
+                  <label class="label" for="apply-password">Votre mot de passe (confirmation d'identité)</label>
+                  <input id="apply-password" v-model="applyPassword" class="input" type="password" autocomplete="current-password" maxlength="200" required />
+                </div>
+                <button class="btn-primary" :disabled="applying || !showCommands"><Rocket :size="14" /> {{ applying ? 'Envoi…' : `Mettre à jour vers ${u?.target} maintenant` }}</button>
+                <p v-if="applyError" class="text-sm text-red-700" role="alert">{{ applyError }}</p>
+              </form>
+              <p v-else class="mt-3 text-sm text-slate-600">Une mise à jour est en cours : suivez son avancement en haut de la page.</p>
             </div>
+            <p v-else-if="updater && !updater.available" class="mt-2 text-xs text-slate-500">
+              La mise à jour automatique n'est pas installée sur ce serveur : suivez la procédure manuelle ci-dessous.
+            </p>
+
+            <!-- Manuelle -->
+            <component :is="updater?.available ? 'details' : 'div'" v-if="showCommands" class="mt-3">
+              <summary v-if="updater?.available" class="cursor-pointer text-sm font-medium text-slate-700">Mise à jour manuelle (commandes)</summary>
+              <div class="mt-2">
+                <div class="relative">
+                  <pre class="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 pr-12 font-mono text-xs leading-relaxed text-slate-800">{{ commands }}</pre>
+                  <button type="button" class="btn-default btn-sm absolute right-2 top-2" aria-label="Copier les commandes" @click="copyCommands"><Copy :size="12" /></button>
+                </div>
+                <p class="mt-2 text-slate-600">À lancer par un administrateur du serveur.</p>
+              </div>
+            </component>
           </div>
         </li>
         <li class="flex gap-3">

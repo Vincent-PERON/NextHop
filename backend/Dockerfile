@@ -38,6 +38,8 @@ COPY --from=build --chown=node:node /app/build ./
 COPY --chown=node:node docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # Déchiffrement des sauvegardes (Administration › Mises à jour) : script autonome, sans dépendance, utilisable même si l'application ne démarre plus
 COPY --chown=node:node scripts/decrypt-backup.mjs ./scripts/decrypt-backup.mjs
+# Vérification d'une demande de mise à jour automatique : lancé par l'agent du serveur, dans cette image, sans réseau (voir updater/)
+COPY --chown=node:node scripts/verify-update-request.mjs ./scripts/verify-update-request.mjs
 RUN chmod 0555 /usr/local/bin/docker-entrypoint.sh
 USER node
 EXPOSE 3333

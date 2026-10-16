@@ -27,3 +27,6 @@ build/
 # Matériel commercial (grilles tarifaires, argumentaires, notes clients...) : usage interne
 # uniquement, jamais dans le dépôt public.
 /vente/
+
+# Dossier d'échange avec l'agent de mise à jour (créé par updater/install.sh sur un serveur) : jamais commité
+/updates/

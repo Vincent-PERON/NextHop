@@ -49,5 +49,5 @@ writeFileSync(pubPath, pub, { mode: 0o644, flag: 'wx' })
 
 console.log(`Clé privée  : ${privPath} (mode 600) — à sauvegarder hors ligne, jamais dans git ni dans une image.`)
 console.log(`Clé publique: ${pubPath}\n`)
-console.log(`À ajouter dans backend/app/services/manifest_keys.ts (RELEASE_KEYS), puis à rebuild/redéployer :\n`)
+console.log(`À ajouter dans backend/app/services/release_keys.ts (RELEASE_KEYS), puis à rebuild/redéployer :\n`)
 console.log(`  { kid: '${kid}', pem: \`${pub.trim()}\` },`)

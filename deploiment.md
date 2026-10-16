@@ -246,6 +246,8 @@ La coupure est de quelques secondes (redémarrage de l'API). Les migrations sont
 
 Dans **Administration › Mises à jour**, un super-utilisateur peut activer la vérification des nouvelles versions : NextHop lit alors de temps en temps le fichier de mises à jour publié par l'éditeur (adresse fournie avec votre livraison, éventuellement déjà pré-remplie par `NEXTHOP_UPDATE_URL` dans `.env`). Quand une version est disponible, un bandeau et une pastille préviennent les super-utilisateurs ; la page indique le **type** de mise à jour (correctif, mineure ou majeure), les alertes (sécurité, modification de la base de données, interruption prévue, changements pouvant affecter l'utilisation), les notes de version, permet de **télécharger une sauvegarde de la base**, et affiche les commandes ci-dessus, déjà complétées avec la bonne version. L'application ne se met pas à jour seule : ces commandes restent à lancer par un administrateur du serveur.
 
+**Mise à jour en un clic (facultative).** Si l'**agent de mise à jour** est installé sur le serveur (`updater/install.sh`, voir `updater/README.md`), la page propose en plus un bouton *Mettre à jour maintenant* : l'agent sauvegarde la base, télécharge les images, relance NextHop et vérifie son démarrage, avec retour arrière automatique si la base n'a pas été modifiée. L'application elle-même n'a toujours aucun accès à Docker : elle ne fait que déposer une demande que l'agent revérifie (signature de l'éditeur, version proposée) avant d'agir.
+
 La vérification est **désactivée par défaut** et c'est le seul appel sortant de l'application : elle n'envoie que la version installée, aucune donnée de votre base. Sans réseau sortant, ou si vous préférez, laissez-la désactivée : la procédure manuelle ci-dessus reste valable.
 
 ### 6.2 Mettre à jour les images de base (sécurité)
@@ -527,12 +529,22 @@ Cette section décrit une livraison de bout en bout. Deux rôles :
 
 Chaque étape du §13.2 porte l'étiquette **[ÉDITEUR]** ou **[CLIENT]**. On ne livre **jamais** le dépôt : uniquement des images Docker tirées d'un registre privé (GitHub Container Registry, `ghcr.io/vincent-peron/`).
 
-### 13.1 Publier une version **[ÉDITEUR, depuis votre poste]** (en `linux/amd64`)
+### 13.1 Publier une version **[ÉDITEUR]** (en `linux/amd64`)
+
+**Chemin normal : automatique.** Rédigez les notes de version (`node tools/release/new-release.mjs X.Y.Z`, fichier `releases/X.Y.Z.md`), fusionnez dans `main`, puis posez le tag :
+
+```bash
+git tag vX.Y.Z && git push origin vX.Y.Z
+```
+
+La chaîne `.github/workflows/release.yml` construit et publie les images (numéro de version posé dans l'image), puis signe et publie le fichier de mises à jour que voient les clients dans Administration › Mises à jour. Un seul clic de votre part : l'approbation de l'environnement `release`. Mise en place et détails : `tools/release/README.md`.
+
+**Secours : manuel, depuis votre poste.** Le numéro de version doit être passé à la construction (`--build-arg APP_VERSION=X.Y.Z`), faute de quoi l'installation se croit « de développement » et ne reçoit aucune notification :
 
 ```bash
 gh auth refresh -h github.com -s write:packages      # une seule fois
 gh auth token | docker login ghcr.io -u Vincent-PERON --password-stdin
-docker build --platform linux/amd64 -t ghcr.io/vincent-peron/nexthop-backend:X.Y.Z ./backend
+docker build --platform linux/amd64 --build-arg APP_VERSION=X.Y.Z -t ghcr.io/vincent-peron/nexthop-backend:X.Y.Z ./backend
 docker build --platform linux/amd64 -t ghcr.io/vincent-peron/nexthop-web:X.Y.Z ./frontend
 docker push ghcr.io/vincent-peron/nexthop-backend:X.Y.Z && docker push ghcr.io/vincent-peron/nexthop-web:X.Y.Z
 ```
@@ -546,7 +558,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" -H "Accep
 ```
 
 - N'ajoutez **pas** l'étiquette `org.opencontainers.image.source` aux images : elle lie le paquet au dépôt de code et peut lui faire hériter ses accès.
-- Le bytecode de licence dépend de la version de Node et de l'architecture : ne construisez pas pour une autre architecture sans refaire la vérification. `docker-compose.client.yml` référence `${NEXTHOP_VERSION:-1.0.0}` : **mettez à jour la valeur par défaut** à chaque nouvelle version.
+- Le bytecode de licence dépend de la version de Node et de l'architecture : ne construisez pas pour une autre architecture sans refaire la vérification. `docker-compose.client.yml` référence `${NEXTHOP_VERSION:-1.0.0}` : la valeur par défaut est mise à jour par `new-release.mjs` ; en publication manuelle, pensez à la changer.
 
 ### 13.2 Mise en place chez un client, étape par étape
 
@@ -555,7 +567,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" -H "Accep
 1. **Contrat.** Faites signer le contrat de licence (interdiction de rétro-ingénierie, de copie et de redistribution) **avant** toute livraison.
 2. **Compte de registre du client.** Créez un compte GitHub **dédié à ce client** (un par client : c'est ce qui permet de lui retirer l'accès seul). Ajoutez-le en **lecture** sur les deux paquets : github.com › Packages › `nexthop-backend` puis `nexthop-web` › Package settings › Manage access.
 3. **Jeton du client.** Connecté à ce compte, créez un jeton (classic) avec le **seul** scope `read:packages` et une **expiration** (par exemple un an, alignée sur la licence). Gardez compte et jeton dans votre gestionnaire de mots de passe : ils sont à vous tant que vous ne les remettez pas (phase D).
-4. **Dossier de livraison.** Rassemblez, sur une clé de confiance ou dans un transfert chiffré, **quatre fichiers et rien d'autre** : `docker-compose.client.yml` **renommé** `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`. Aucun secret, aucun `.env` rempli, aucun code source.
+4. **Dossier de livraison.** (L'agent de mise à jour facultatif, dossier `updater/`, s'installe à part à la phase D : `updater/install.sh`.) Rassemblez, sur une clé de confiance ou dans un transfert chiffré, **quatre fichiers et rien d'autre** : `docker-compose.client.yml` **renommé** `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`. Aucun secret, aucun `.env` rempli, aucun code source.
 5. **Outil de licence.** Gardez `nexthop-license-tool` (clé privée comprise) sur **votre** poste : il ne va jamais chez le client.
 
 #### Phase B — Prérequis à obtenir du client **[CLIENT, avant l'intervention]**
