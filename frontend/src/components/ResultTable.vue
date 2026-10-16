@@ -58,7 +58,7 @@ watch(() => props.rows, () => (page.value = 1))
       </div>
       <div class="overflow-x-auto">
         <table class="w-full">
-          <thead class="border-b border-slate-200 bg-slate-50">
+          <thead class="border-b border-slate-200 bg-surface">
             <tr><th v-for="c in columns" :key="c.key" class="th">{{ c.label }}</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-100">

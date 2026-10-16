@@ -84,7 +84,7 @@ async function remove(n: Node) {
 
   <div class="card">
     <table class="w-full">
-      <thead class="border-b border-slate-200 bg-slate-50">
+      <thead class="border-b border-slate-200 bg-surface">
         <tr><th class="th">Nom</th><th class="th">Statut</th><th class="th">Installation</th><th class="th">Description</th><th v-if="modules.rackInspectionEnabled" class="th">Dernière ronde</th><th class="th w-40" /></tr>
       </thead>
       <tbody class="divide-y divide-slate-100">

@@ -48,6 +48,7 @@ const router = createRouter({
         { path: 'admin/custom-fields', name: 'admin-custom-fields', component: () => import('@/views/admin/CustomFieldsView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/phpipam-import', name: 'admin-phpipam-import', component: () => import('@/views/admin/PhpIpamImportView.vue'), meta: { section: ['Administration', 'Import/Export'], superuser: true, module: 'phpipam_import' } },
         { path: 'admin/license', name: 'admin-license', component: () => import('@/views/admin/LicenseView.vue'), meta: { section: 'Administration', superuser: true } },
+        { path: 'admin/updates', name: 'admin-updates', component: () => import('@/views/admin/UpdatesView.vue'), meta: { section: ['Administration'], superuser: true } },
         { path: 'admin/modules', redirect: '/admin/license' },
         { path: 'admin/rack-inspection/checklist', name: 'admin-rack-inspection-checklist', component: () => import('@/views/admin/RackInspectionChecklistView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
         { path: 'admin/rack-inspection/schedules', name: 'admin-rack-inspection-schedules', component: () => import('@/views/admin/RackInspectionSchedulesView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },

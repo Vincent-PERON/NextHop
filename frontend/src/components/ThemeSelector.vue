@@ -3,8 +3,8 @@ import { setThemeMode, themeMode, type ThemeMode } from '@/composables/useTheme'
 
 // Aperçus : couleurs propres à chaque thème (ils montrent l'AUTRE thème, ils ne suivent donc pas le thème actif).
 const options: { mode: ThemeMode; label: string; help: string }[] = [
-  { mode: 'light', label: 'Clair', help: 'Fond crème, encre graphite' },
-  { mode: 'dark', label: 'Sombre', help: 'Fond graphite, texte crème' },
+  { mode: 'light', label: 'Clair', help: 'Fond gris clair, cartes blanches' },
+  { mode: 'dark', label: 'Sombre', help: 'Fond noir bleuté, texte clair' },
   { mode: 'system', label: 'Système', help: "Suit le réglage de votre appareil" },
 ]
 </script>
@@ -25,19 +25,19 @@ const options: { mode: ThemeMode; label: string; help: string }[] = [
       >
         <!-- aperçu miniature d'une page : barre latérale, titre, carte -->
         <span class="mb-3 block h-20 overflow-hidden rounded-md border border-black/10" aria-hidden="true">
-          <span v-if="o.mode !== 'system'" class="flex h-full" :class="o.mode === 'dark' ? 'bg-[#16171a]' : 'bg-[#ece9e2]'">
-            <span class="w-1/4" :class="o.mode === 'dark' ? 'bg-[#1e1f22]' : 'bg-[#faf9f5]'" />
+          <span v-if="o.mode !== 'system'" class="flex h-full" :class="o.mode === 'dark' ? 'bg-[#0c1013]' : 'bg-[#f3f5f7]'">
+            <span class="w-1/4" :class="o.mode === 'dark' ? 'bg-[#080a0b]' : 'bg-[#111518]'" />
             <span class="flex-1 space-y-1.5 p-2">
-              <span class="block h-1.5 w-1/2 rounded-full" :class="o.mode === 'dark' ? 'bg-[#f3efe6]' : 'bg-[#1e1f22]'" />
-              <span class="block h-8 rounded" :class="o.mode === 'dark' ? 'bg-[#1e1f22]' : 'bg-[#faf9f5]'">
-                <span class="mx-1.5 mt-1.5 block h-1 w-1/3 rounded-full bg-[#3f9e7f]" />
+              <span class="block h-1.5 w-1/2 rounded-full" :class="o.mode === 'dark' ? 'bg-[#eff3f8]' : 'bg-[#101417]'" />
+              <span class="block h-8 rounded" :class="o.mode === 'dark' ? 'bg-[#151a22]' : 'bg-[#ffffff]'">
+                <span class="mx-1.5 mt-1.5 block h-1 w-1/3 rounded-full" :class="o.mode === 'dark' ? 'bg-[#16807a]' : 'bg-[#0a6065]'" />
               </span>
             </span>
           </span>
           <!-- système : moitié clair, moitié sombre -->
           <span v-else class="flex h-full">
-            <span class="flex w-1/2 bg-[#ece9e2]"><span class="w-1/3 bg-[#faf9f5]" /><span class="flex-1 p-1.5"><span class="block h-1.5 w-2/3 rounded-full bg-[#1e1f22]" /><span class="mt-1.5 block h-8 rounded bg-[#faf9f5]" /></span></span>
-            <span class="flex w-1/2 bg-[#16171a]"><span class="flex-1 p-1.5"><span class="block h-1.5 w-2/3 rounded-full bg-[#f3efe6]" /><span class="mt-1.5 block h-8 rounded bg-[#1e1f22]" /></span></span>
+            <span class="flex w-1/2 bg-[#f3f5f7]"><span class="w-1/3 bg-[#111518]" /><span class="flex-1 p-1.5"><span class="block h-1.5 w-2/3 rounded-full bg-[#101417]" /><span class="mt-1.5 block h-8 rounded bg-[#ffffff]" /></span></span>
+            <span class="flex w-1/2 bg-[#0c1013]"><span class="flex-1 p-1.5"><span class="block h-1.5 w-2/3 rounded-full bg-[#eff3f8]" /><span class="mt-1.5 block h-8 rounded bg-[#151a22]" /></span></span>
           </span>
         </span>
         <span class="block text-sm font-semibold text-slate-900">{{ o.label }}</span>

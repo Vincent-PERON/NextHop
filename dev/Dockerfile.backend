@@ -1,0 +1,7 @@
+# Image de DÉVELOPPEMENT du backend (voir docker-compose.dev.yml) : Node + les outils dont l'API se sert (scans, sauvegarde).
+# Le code source n'est pas copié : il est monté depuis l'hôte, pour le rechargement à chaud.
+FROM node:24-bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 make g++ nmap iputils-ping mariadb-client tini \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app

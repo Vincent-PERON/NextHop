@@ -1,4 +1,4 @@
-import { BadgeCheck, Boxes, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { BadgeCheck, Boxes, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -56,6 +56,7 @@ export const adminNav: NavSection[] = [
       { to: '/admin/permissions', label: 'Autorisations', icon: ShieldCheck, superuser: true },
     ] },
     { to: '/admin/audit', label: "Journal d'audit", icon: ScrollText, superuser: true },
+    { to: '/admin/updates', label: 'Mises à jour', icon: CircleArrowUp, superuser: true },
     { to: '/admin/license', label: 'Licence & Modules', icon: BadgeCheck, superuser: true },
   ] },
 ]

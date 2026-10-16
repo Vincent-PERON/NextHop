@@ -33,7 +33,7 @@ const toggle = (id: number) => (open.value.has(id) ? open.value.delete(id) : ope
       <select v-model="entity" class="input w-auto" aria-label="Objet"><option value="">Tous les objets</option><option v-for="e in entities" :key="e" :value="e">{{ e }}</option></select>
     </div>
     <table class="w-full">
-      <thead class="border-b border-slate-200 bg-slate-50"><tr><th class="th">Date</th><th class="th">Utilisateur</th><th class="th">Action</th><th class="th">Objet</th><th class="th">Détails</th><th class="th">IP source</th></tr></thead>
+      <thead class="border-b border-slate-200 bg-surface"><tr><th class="th">Date</th><th class="th">Utilisateur</th><th class="th">Action</th><th class="th">Objet</th><th class="th">Détails</th><th class="th">IP source</th></tr></thead>
       <tbody class="divide-y divide-slate-100">
         <template v-for="l in rows" :key="l.id">
           <tr class="hover:bg-slate-50" :class="auditHasDetail(l) ? 'cursor-pointer' : ''" @click="auditHasDetail(l) && toggle(l.id)">

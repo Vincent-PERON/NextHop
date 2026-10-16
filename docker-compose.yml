@@ -44,6 +44,8 @@ services:
   backend:
     build:
       context: ./backend
+      args:
+        APP_VERSION: ${NEXTHOP_VERSION:-}
     image: nexthop-backend:latest
     restart: unless-stopped
     depends_on:
@@ -70,6 +72,8 @@ services:
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?définir ADMIN_INITIAL_PASSWORD dans .env (12 caractères minimum)}
       SCAN_MAX_HOSTS: ${SCAN_MAX_HOSTS:-1024}
       SCAN_CONCURRENCY: ${SCAN_CONCURRENCY:-32}
+      # Adresse du manifeste de mises à jour, proposée dans Administration › Mises à jour (la vérification reste à activer)
+      UPDATE_MANIFEST_URL: ${NEXTHOP_UPDATE_URL:-}
     # pas de port publié : uniquement joignable par Caddy
     expose: ["3333"]
     networks: [data, edge]

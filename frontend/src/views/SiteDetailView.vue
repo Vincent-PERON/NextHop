@@ -68,7 +68,7 @@ onMounted(load)
     <SubnetTable v-show="tab === 'subnets'" :site-id="site.id" @changed="load" />
     <div v-show="tab === 'racks'" class="card">
       <table class="w-full">
-        <thead class="border-b border-slate-200 bg-slate-50"><tr><th class="th">Baie</th><th class="th">Statut</th><th class="th">Hauteur</th><th class="th w-64">Occupation</th></tr></thead>
+        <thead class="border-b border-slate-200 bg-surface"><tr><th class="th">Baie</th><th class="th">Statut</th><th class="th">Hauteur</th><th class="th w-64">Occupation</th></tr></thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-for="r in racks" :key="r.id" class="hover:bg-slate-50">
             <td class="td"><RouterLink :to="`/racks/${r.id}`" class="text-brand-600 hover:underline">{{ r.name }}</RouterLink></td>

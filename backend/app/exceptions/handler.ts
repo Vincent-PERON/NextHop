@@ -13,6 +13,11 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   async handle(error: unknown, ctx: HttpContext) {
     const code = (error as { code?: string })?.code
     if (code === 'E_BAD_CSRF_TOKEN') return ctx.response.status(403).send({ message: 'Jeton CSRF invalide ou absent.' })
+    if (code === 'E_TOO_MANY_REQUESTS') {
+      const wait = Number((error as { response?: { availableIn?: number } })?.response?.availableIn)
+      if (Number.isFinite(wait) && wait > 0) ctx.response.header('Retry-After', String(Math.ceil(wait)))
+      return ctx.response.status(429).send({ message: 'Trop de requêtes : patientez quelques minutes avant de réessayer.' })
+    }
     if (code && DB_ERRORS[code]) {
       const { status, message } = DB_ERRORS[code]
       return ctx.response.status(status).send({ message })

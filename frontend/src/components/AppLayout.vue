@@ -4,12 +4,15 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { ArrowLeft, ChevronDown, ChevronRight, LogOut, Menu, Search, Settings, UserRound, X } from 'lucide-vue-next'
 import { useAuth } from '@/stores/auth'
 import { useModules } from '@/stores/modules'
+import { useUpdates } from '@/stores/updates'
 import ToastHost from '@/components/ToastHost.vue'
 import AppLogo from '@/components/AppLogo.vue'
+import UpdateBanner from '@/components/UpdateBanner.vue'
 import { adminNav, appNav, visibleNav, type NavItem } from '@/navigation'
 
 const auth = useAuth()
 const modules = useModules()
+const updates = useUpdates()
 const router = useRouter()
 const route = useRoute()
 
@@ -46,7 +49,14 @@ const menuRoot = ref<HTMLElement | null>(null)
 const onDocClick = (e: MouseEvent) => {
   if (menuRoot.value && !menuRoot.value.contains(e.target as Node)) menuOpen.value = false
 }
-onMounted(() => document.addEventListener('click', onDocClick))
+onMounted(() => {
+  document.addEventListener('click', onDocClick)
+  // Mises à jour : réservé aux super-utilisateurs (le serveur refuse les autres) ; au plus une lecture toutes les 10 minutes
+  if (auth.isSuperuser) {
+    updates.restoreDismissal()
+    updates.refresh()
+  }
+})
 onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 const displayName = computed(() => auth.user?.full_name || auth.user?.email?.split('@')[0] || '')
 const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
@@ -57,50 +67,53 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
     <div v-if="sidebarOpen" class="fixed inset-0 z-40 bg-black/40 md:hidden" @click="sidebarOpen = false" />
 
     <aside
-      class="fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col border-r border-nav-border bg-nav text-nav-fg transition-transform md:translate-x-0"
+      class="fixed inset-y-0 left-0 z-50 flex w-[232px] flex-col border-r border-nav-border bg-nav text-nav-fg transition-transform md:translate-x-0"
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
       aria-label="Navigation principale"
     >
-      <div class="flex items-center gap-3 px-5 py-5">
+      <div class="flex items-center gap-3 px-5 pb-5 pt-6">
         <RouterLink to="/" class="leading-tight" aria-label="NextHop, accueil">
-          <AppLogo :size="30" />
-          <div v-if="isAdmin" class="mt-1.5 font-mono text-xs font-medium text-brand-600">admin</div>
+          <AppLogo :size="28" on-dark />
+          <div v-if="isAdmin" class="mt-1.5 font-mono text-xs font-medium text-brand-400">admin</div>
         </RouterLink>
         <button class="ml-auto text-nav-fg/70 md:hidden" aria-label="Fermer le menu" @click="sidebarOpen = false"><X :size="20" /></button>
       </div>
 
-      <nav class="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+      <div class="mx-5 mb-4 border-t border-nav-border" role="separator"></div>
+
+      <nav class="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
         <div v-for="(g, i) in nav" :key="g.title + i">
-          <p v-if="g.title" class="mb-2 px-3 text-xs font-bold uppercase tracking-wider text-slate-400">{{ g.title }}</p>
+          <p v-if="g.title" class="mb-2 px-3 text-[11px] font-medium uppercase tracking-[0.1em] text-nav-muted">{{ g.title }}</p>
           <template v-for="i in g.items" :key="i.label">
             <RouterLink
               v-if="!i.children"
               :to="i.to!"
-              class="mb-1 flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-[0.95rem] text-nav-fg/90 transition-colors hover:bg-nav-active"
-              :class="{ 'border-nav-border! bg-nav-active! font-semibold text-nav-fg': isActive(i.to!) }"
+              class="mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-nav-fg transition-colors hover:bg-white/5"
+              :class="{ 'bg-nav-active! font-semibold text-white': isActive(i.to!) }"
             >
-              <component :is="i.icon" :size="18" /> {{ i.label }}
+              <component :is="i.icon" :size="18" :stroke-width="1.75" class="shrink-0" /> {{ i.label }}
+              <span v-if="i.to === '/admin/updates' && updates.update" class="ml-auto h-2.5 w-2.5 rounded-full" :class="updates.update.security ? 'bg-red-500' : 'bg-brand-400'" aria-label="Mise à jour disponible" role="img" />
             </RouterLink>
 
-            <div v-else class="mb-1">
+            <div v-else class="mb-0.5">
               <button
                 type="button"
-                class="flex w-full items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left text-[0.95rem] text-nav-fg/90 transition-colors hover:bg-nav-active"
-                :class="{ 'font-semibold text-nav-fg': groupActive(i) }"
+                class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-nav-fg transition-colors hover:bg-white/5"
+                :class="{ 'font-semibold text-white': groupActive(i) }"
                 :aria-expanded="groupOpen(i)"
                 :aria-controls="'submenu-' + i.label"
                 @click="toggleGroup(i)"
               >
-                <component :is="i.icon" :size="18" /> {{ i.label }}
+                <component :is="i.icon" :size="18" :stroke-width="1.75" class="shrink-0" /> {{ i.label }}
                 <ChevronRight :size="16" class="ml-auto transition-transform" :class="groupOpen(i) ? 'rotate-90' : ''" />
               </button>
-              <div v-show="groupOpen(i)" :id="'submenu-' + i.label" class="mt-1 space-y-1">
+              <div v-show="groupOpen(i)" :id="'submenu-' + i.label" class="mt-0.5 space-y-0.5">
                 <RouterLink
                   v-for="c in i.children"
                   :key="c.to"
                   :to="c.to"
-                  class="flex items-center gap-3 rounded-lg border border-transparent py-2 pl-10 pr-3 text-[0.9rem] text-nav-fg/80 transition-colors hover:bg-nav-active"
-                  :class="{ 'border-nav-border! bg-nav-active! font-semibold text-nav-fg': isActive(c.to) }"
+                  class="flex items-center gap-3 rounded-lg py-2 pl-10 pr-3 text-sm text-nav-fg/85 transition-colors hover:bg-white/5"
+                  :class="{ 'bg-nav-active! font-semibold text-white': isActive(c.to) }"
                 >
                   {{ c.label }}
                 </RouterLink>
@@ -110,14 +123,14 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
         </div>
       </nav>
 
-      <div class="px-3 pb-4">
-        <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-admin w-full justify-center"><Settings :size="18" /> Administration</RouterLink>
+      <div class="px-3 pb-5">
+        <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-admin w-full justify-center"><Settings :size="18" /> Administration<span v-if="updates.update" class="h-2 w-2 rounded-full bg-white" aria-label="Mise à jour disponible" role="img" /></RouterLink>
         <RouterLink v-else-if="isAdmin" to="/" class="btn-secondary w-full justify-center"><ArrowLeft :size="18" /> Retour à l'application</RouterLink>
       </div>
     </aside>
 
-    <div class="md:pl-[260px]">
-      <header class="flex items-center gap-3 px-4 pt-4 md:px-6">
+    <div class="md:pl-[232px]">
+      <header class="flex items-center gap-3 px-4 pt-5 md:px-10">
         <button class="btn-default px-2.5 md:hidden" aria-label="Ouvrir le menu" @click="sidebarOpen = true"><Menu :size="18" /></button>
 
         <form v-if="!isAdmin" class="flex w-full max-w-lg gap-2" role="search" @submit.prevent="submitSearch">
@@ -144,7 +157,10 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
         </div>
       </header>
 
-      <main class="min-w-0 p-4 md:p-6"><RouterView /></main>
+      <main class="min-w-0 px-4 pb-10 pt-5 md:px-10">
+        <UpdateBanner v-if="auth.isSuperuser" />
+        <RouterView />
+      </main>
     </div>
     <ToastHost />
   </div>

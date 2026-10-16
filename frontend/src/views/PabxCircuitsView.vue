@@ -161,7 +161,7 @@ async function remove(row: any) {
     <p v-if="error" class="p-4 text-sm text-red-600">{{ error }}</p>
     <div class="overflow-x-auto">
       <table class="w-full">
-        <thead class="border-b border-slate-200 bg-slate-50">
+        <thead class="border-b border-slate-200 bg-surface">
           <tr><th class="th">Nom</th><th class="th">Port PABX</th><th class="th">Rocades</th><th class="th">Terminaison</th><th class="th">Note</th><th class="th w-24" /></tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
