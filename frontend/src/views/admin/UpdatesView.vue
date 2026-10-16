@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { CircleArrowUp, CircleCheck, Clock, Copy, Download, History, Info, RefreshCw, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-vue-next'
-import { ApiError } from '@/api/client'
+import { ApiError, downloadPost } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import { useUpdates } from '@/stores/updates'
 import { downtimeLabels, typeInfo, updateCommands } from '@/composables/updateInfo'
@@ -16,7 +16,13 @@ const error = ref('')
 const enabled = ref(false)
 const url = ref('')
 const acknowledged = ref(false)
-const backupStarted = ref(false)
+const backupPassword = ref('')
+const backupPassphrase = ref('')
+const backupConfirm = ref('')
+const backupBusy = ref(false)
+const backupError = ref('')
+const backupDone = ref('')
+const MIN_PASSPHRASE = 12
 
 const status = computed(() => updates.status)
 const u = computed(() => (status.value?.state === 'available' ? status.value.update : null))
@@ -61,6 +67,31 @@ async function check() {
     error.value = e instanceof ApiError ? e.message : 'Vérification impossible.'
   } finally {
     checking.value = false
+  }
+}
+
+async function downloadBackup() {
+  backupError.value = ''
+  backupDone.value = ''
+  // Confort de saisie uniquement : le serveur revalide tout (longueur, mot de passe du compte).
+  if (backupPassphrase.value.length < MIN_PASSPHRASE) return void (backupError.value = `La phrase secrète doit faire au moins ${MIN_PASSPHRASE} caractères.`)
+  if (backupPassphrase.value !== backupConfirm.value) return void (backupError.value = 'Les deux phrases secrètes ne sont pas identiques.')
+  backupBusy.value = true
+  try {
+    const { blob, filename } = await downloadPost('/admin/updates/backup', { password: backupPassword.value, passphrase: backupPassphrase.value })
+    const link = document.createElement('a')
+    const href = URL.createObjectURL(blob)
+    link.href = href
+    link.download = filename
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(href), 10_000)
+    backupDone.value = filename
+    // Ne rien garder en mémoire de ce qui vient d'être saisi.
+    backupPassword.value = backupPassphrase.value = backupConfirm.value = ''
+  } catch (e) {
+    backupError.value = e instanceof ApiError ? e.message : 'Téléchargement impossible : la sauvegarde a été interrompue.'
+  } finally {
+    backupBusy.value = false
   }
 }
 
@@ -183,11 +214,41 @@ const fmtDateTime = (iso: string | null) =>
           <div>
             <p class="font-semibold text-slate-900">Sauvegarder la base</p>
             <p class="mt-0.5 text-slate-600">
-              Téléchargez une sauvegarde complète (SQL compressé, photos d'équipements comprises) et copiez-la <strong class="font-semibold">hors du serveur</strong>.
-              Elle contient vos données et les secrets chiffrés : conservez-la comme un mot de passe.
+              Téléchargez une sauvegarde complète (photos d'équipements comprises) et copiez-la <strong class="font-semibold">hors du serveur</strong>.
+              Elle contient toutes vos données : elle est <strong class="font-semibold">chiffrée</strong> avec une phrase secrète que vous choisissez ici.
             </p>
-            <a href="/api/admin/updates/backup" download class="btn-default mt-2" @click="backupStarted = true"><Download :size="14" /> Télécharger une sauvegarde</a>
-            <p v-if="backupStarted" class="mt-2 text-slate-600">Téléchargement lancé : vérifiez que le fichier n'est pas vide avant de continuer.</p>
+            <form class="mt-3 max-w-md space-y-3" autocomplete="off" @submit.prevent="downloadBackup">
+              <div>
+                <label class="label" for="bk-password">Votre mot de passe (confirmation d'identité)</label>
+                <input id="bk-password" v-model="backupPassword" class="input" type="password" autocomplete="current-password" maxlength="200" required />
+              </div>
+              <div>
+                <label class="label" for="bk-pass">Phrase secrète de la sauvegarde ({{ MIN_PASSPHRASE }} caractères au moins)</label>
+                <input id="bk-pass" v-model="backupPassphrase" class="input" type="password" autocomplete="new-password" maxlength="256" required />
+              </div>
+              <div>
+                <label class="label" for="bk-confirm">Confirmer la phrase secrète</label>
+                <input id="bk-confirm" v-model="backupConfirm" class="input" type="password" autocomplete="new-password" maxlength="256" required />
+              </div>
+              <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Cette phrase n'est <strong>jamais conservée</strong> par NextHop et ne peut pas être récupérée : sans elle, la sauvegarde est perdue.
+                Notez-la dans un gestionnaire de mots de passe, différente de celle de votre compte.
+              </p>
+              <button class="btn-default" :disabled="backupBusy"><Download :size="14" /> {{ backupBusy ? 'Préparation…' : 'Télécharger la sauvegarde chiffrée' }}</button>
+              <p v-if="backupError" class="text-sm text-red-700" role="alert">{{ backupError }}</p>
+              <p v-if="backupDone" class="text-sm text-slate-600">
+                « {{ backupDone }} » téléchargé : vérifiez que le fichier n'est pas vide, copiez-le hors du serveur, et <strong class="font-semibold">supprimez-le de cet ordinateur</strong> une fois la mise à jour réussie.
+              </p>
+            </form>
+            <details class="mt-3 text-slate-600">
+              <summary class="cursor-pointer text-sm font-medium text-slate-700">Restaurer une sauvegarde chiffrée</summary>
+              <pre class="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">docker compose run --rm --no-deps --user "$(id -u):$(id -g)" --entrypoint node -v "$PWD:/restore" backend \
+  scripts/decrypt-backup.mjs /restore/NOM.sql.gz.enc /restore/NOM.sql.gz</pre>
+              <p class="mt-1 text-xs">
+                La phrase secrète est demandée au clavier. Le fichier déchiffré n'apparaît qu'une fois toute la sauvegarde vérifiée. Restaurez ensuite ce
+                fichier .sql.gz comme une sauvegarde ordinaire (guide de déploiement, § « Restauration »).
+              </p>
+            </details>
           </div>
         </li>
         <li class="flex gap-3">

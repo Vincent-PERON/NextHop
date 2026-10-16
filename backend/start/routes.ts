@@ -64,7 +64,7 @@ router
             router.get('admin/updates', '#controllers/updates_controller.show')
             router.post('admin/updates/check', '#controllers/updates_controller.check').use(updateCheckThrottle)
             router.put('admin/updates/settings', '#controllers/updates_controller.settings')
-            router.get('admin/updates/backup', '#controllers/updates_controller.backup').use(backupThrottle)
+            router.post('admin/updates/backup', '#controllers/updates_controller.backup').use(backupThrottle)
             router.resource('users', '#controllers/users_controller').apiOnly()
             router.resource('groups', '#controllers/groups_controller').apiOnly()
             router.resource('object-permissions', '#controllers/object_permissions_controller').apiOnly()

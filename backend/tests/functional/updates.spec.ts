@@ -5,6 +5,8 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
+import { Readable } from 'node:stream'
+import limiter from '@adonisjs/limiter/services/main'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { DateTime } from 'luxon'
 import env from '#start/env'
@@ -13,9 +15,11 @@ import UpdateSetting from '#models/update_setting'
 import { SafeFetchError } from '#services/safe_fetch'
 import { allowLocalManifest, resetUpdateDeps, setUpdateDeps, checkNow } from '#services/update_service'
 import { startBackup } from '#services/database_backup'
+import { decryptChunks } from '#services/backup_crypto'
 import { RELEASE_KEYS, trustedKeys } from '#services/manifest_keys'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
+const PASSPHRASE = 'une phrase secrète de test solide'
 const URL_OK = 'https://exemple.fr/nexthop/maj.json'
 
 // Horloge figée et paire de clés de test : le manifeste doit être signé (voir manifest_signature.ts), la clé de l'éditeur n'est jamais utilisée ici.
@@ -78,7 +82,7 @@ test.group('mises à jour', (group) => {
     ;(await client.get('/api/admin/updates').loginAs(user)).assertStatus(403)
     ;(await client.post('/api/admin/updates/check').loginAs(user).withCsrfToken().json({})).assertStatus(403)
     ;(await client.put('/api/admin/updates/settings').loginAs(user).withCsrfToken().json({ enabled: true, manifest_url: URL_OK })).assertStatus(403)
-    ;(await client.get('/api/admin/updates/backup').loginAs(user)).assertStatus(403)
+    ;(await client.post('/api/admin/updates/backup').loginAs(user).withCsrfToken().json({ password: PASSWORD, passphrase: PASSPHRASE })).assertStatus(403)
   })
 
   test('par défaut : vérification désactivée, aucun appel sortant, version affichée', async ({ client, assert }) => {
@@ -399,6 +403,7 @@ test.group('mises à jour', (group) => {
 
 test.group('mises à jour — sauvegarde de la base', (group) => {
   group.each.setup(isolated)
+  group.each.setup(() => limiter.clear()) // plafond de 3 par 10 minutes : chaque test repart d'un compteur vide
   group.each.timeout(30_000)
 
   const script = (body: string) => {
@@ -432,25 +437,70 @@ test.group('mises à jour — sauvegarde de la base', (group) => {
     assert.isNotNull(failure)
   })
 
+  const download = (client: any, admin: User, body: object) => client.post('/api/admin/updates/backup').loginAs(admin).withCsrfToken().json(body)
+
   test('outil introuvable : 422 lisible, rien n\'est journalisé comme sauvegarde', async ({ client, assert }) => {
     env.set('MARIADB_DUMP_BIN', '/chemin/inexistant/mariadb-dump')
     const admin = await mkAdmin()
-    const res = await client.get('/api/admin/updates/backup').loginAs(admin)
+    const res = await download(client, admin, { password: PASSWORD, passphrase: PASSPHRASE })
     res.assertStatus(422)
     assert.match(res.body().message, /indisponible/)
     assert.isNull(await db.from('audit_logs').where('entity_type', 'database_backup').where('user_id', admin.id).first().then((r) => r ?? null))
   })
 
-  test('téléchargement : en-têtes sans cache, nom daté, accès journalisé', async ({ client, assert }) => {
-    env.set('MARIADB_DUMP_BIN', script(`console.log('-- Dump completed')`))
+  test('téléchargement : fichier chiffré (jamais le SQL en clair), en-têtes sans cache, nom daté, accès journalisé sans secret', async ({ client, assert }) => {
+    env.set('MARIADB_DUMP_BIN', script(`console.log('-- Dump completed: donnée-sensible')`))
     const admin = await mkAdmin()
-    const res = await client.get('/api/admin/updates/backup').loginAs(admin)
+    const res = await download(client, admin, { password: PASSWORD, passphrase: PASSPHRASE })
     res.assertStatus(200)
-    assert.match(res.header('content-disposition') ?? '', /^attachment; filename="nexthop-sauvegarde-\d{8}T\d{6}Z\.sql\.gz"$/)
+    assert.match(res.header('content-disposition') ?? '', /^attachment; filename="nexthop-sauvegarde-\d{8}T\d{6}Z\.sql\.gz\.enc"$/)
     assert.equal(res.header('cache-control'), 'no-store')
-    assert.equal(res.header('content-type'), 'application/gzip')
+    assert.equal(res.header('content-type'), 'application/octet-stream')
+
+    const body: Buffer = Buffer.isBuffer(res.response.body) ? res.response.body : Buffer.from(res.response.text ?? '', 'binary')
+    assert.equal(body.subarray(0, 4).toString(), 'NXBK')
+    assert.equal(body.indexOf('donnée-sensible'), -1)
+    assert.equal(body.indexOf('Dump completed'), -1)
+    // le bon mot de passe rend le dump compressé d'origine
+    const out: Buffer[] = []
+    for await (const c of decryptChunks(Readable.from([body]), PASSPHRASE)) out.push(c)
+    assert.include(gunzipSync(Buffer.concat(out)).toString('utf8'), 'donnée-sensible')
+
     const log = await db.from('audit_logs').where('entity_type', 'database_backup').orderBy('id', 'desc').first()
     assert.equal(log.user_id, admin.id)
+    assert.notInclude(JSON.stringify(log), PASSPHRASE)
+    assert.notInclude(JSON.stringify(log), PASSWORD)
+  })
+
+  test('ré-authentification : mauvais mot de passe du compte refusé (400), rien n\'est généré ni journalisé', async ({ client, assert }) => {
+    env.set('MARIADB_DUMP_BIN', script(`console.log('-- Dump completed')`))
+    const admin = await mkAdmin()
+    const res = await download(client, admin, { password: 'Mauvais-mot-de-passe-1', passphrase: PASSPHRASE })
+    res.assertStatus(400)
+    assert.match(res.body().message, /Mot de passe du compte incorrect/)
+    assert.isNull(await db.from('audit_logs').where('entity_type', 'database_backup').where('user_id', admin.id).first().then((r) => r ?? null))
+  })
+
+  test('plafond : 3 sauvegardes par 10 minutes (les tentatives à mauvais mot de passe comptent aussi)', async ({ client, assert }) => {
+    env.set('MARIADB_DUMP_BIN', script(`console.log('-- Dump completed')`))
+    const admin = await mkAdmin()
+    const statuses: number[] = []
+    let last: any
+    for (let i = 0; i < 5; i++) {
+      last = await download(client, admin, { password: 'Mauvais-mot-de-passe-1', passphrase: PASSPHRASE })
+      statuses.push(last.status())
+    }
+    assert.deepEqual(statuses, [400, 400, 400, 429, 429])
+    assert.match(last.body().message, /Trop de requêtes/)
+  })
+
+  test('phrase secrète : au moins 12 caractères, différente du mot de passe du compte (422)', async ({ client }) => {
+    env.set('MARIADB_DUMP_BIN', script(`console.log('-- Dump completed')`))
+    const admin = await mkAdmin()
+    ;(await download(client, admin, { password: PASSWORD, passphrase: 'courte' })).assertStatus(422)
+    ;(await download(client, admin, { password: PASSWORD })).assertStatus(422)
+    ;(await download(client, admin, { password: PASSWORD, passphrase: PASSWORD })).assertStatus(422)
+    ;(await client.get('/api/admin/updates/backup').loginAs(admin)).assertStatus(404) // l'ancienne route GET (sans ré-authentification) n'existe plus
   })
 })
 

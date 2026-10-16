@@ -69,6 +69,23 @@ export async function uploadFile<T = any>(method: 'POST' | 'PUT', path: string, 
   return toResult<T>(res, path)
 }
 
+/**
+ * Téléchargement d'un fichier produit par une requête POST (le corps contient des secrets : jamais dans l'adresse).
+ * Le fichier est reçu en mémoire puis proposé à l'enregistrement : adapté à une sauvegarde de quelques dizaines de Mo.
+ */
+export async function downloadPost(path: string, body: unknown): Promise<{ blob: Blob; filename: string }> {
+  await ensureXsrf()
+  const res = await fetch(new URL('/api' + path, window.location.origin), {
+    method: 'POST',
+    headers: { Accept: '*/*', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
+    credentials: 'same-origin',
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) await toResult(res, path) // lève ApiError avec le message du serveur
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'sauvegarde.enc'
+  return { blob: await res.blob(), filename: name.replace(/[^A-Za-z0-9._-]/g, '_') }
+}
+
 export const api = {
   get: <T = any>(path: string, query?: Query) => request<T>('GET', path, undefined, query),
   post: <T = any>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
