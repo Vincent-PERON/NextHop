@@ -26,3 +26,13 @@ export const phpipamImportThrottle = limiter.define('phpipam_import', (ctx) =>
 export const externalLoginThrottle = limiter.define('external_login', (ctx) =>
   limiter.allowRequests(env.get('EXTERNAL_LOGIN_RATE', 60)).every('1 minute').usingKey(`ext_${ctx.request.ip()}`)
 )
+
+/** Vérification des mises à jour (appel sortant) : plafond pour éviter de solliciter le serveur de l'éditeur. */
+export const updateCheckThrottle = limiter.define('update_check', (ctx) =>
+  limiter.allowRequests(6).every('1 minute').usingKey(`update_check_${ctx.request.ip()}`)
+)
+
+/** Sauvegarde de la base à la demande : coûteuse (dump complet) et sensible. */
+export const backupThrottle = limiter.define('db_backup', (ctx) =>
+  limiter.allowRequests(3).every('10 minutes').usingKey(`db_backup_${ctx.request.ip()}`)
+)

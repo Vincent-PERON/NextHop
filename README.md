@@ -74,6 +74,26 @@ cp .env.example .env   # renseigner .env (domaine public réel, secrets, mot de 
 docker compose -f docker-compose.yml up -d --build
 ```
 
+## Mises à jour (notification et procédure assistée)
+
+NextHop prévient les super-utilisateurs quand une nouvelle version est publiée et les guide pour la mettre à jour proprement : **Administration › Mises à jour**, un bandeau en haut des pages et une pastille sur le bouton « Administration ». Cette première phase est **assistée** : l'application détecte, explique et propose la sauvegarde, mais n'applique rien elle-même — elle n'a (volontairement) aucun accès à Docker, qui équivaudrait à un accès `root` au serveur. La procédure à lancer reste celle de [deploiment.md](deploiment.md) (§ « Mettre à jour »). Un conteneur « updater » isolé, optionnel, pour le un-clic est la suite prévue.
+
+**Ce que voit l'administrateur** : la version proposée, son **type** (déduit des numéros de version `X.Y.Z`, jamais du fichier publié, pour qu'une majeure ne puisse pas passer pour un correctif), les alertes (sécurité, modification de la base de données et retour arrière par restauration, indisponibilité estimée, ruptures annoncées), les notes de chaque version intermédiaire, puis trois étapes : **sauvegarder** (téléchargement d'un dump SQL compressé produit par l'application, restaurable comme celui de `backup.sh`), **appliquer** (commandes à copier ; pour une majeure, une migration ou des ruptures, elles ne s'affichent qu'après confirmation d'avoir lu les notes) et **vérifier** (le changement de version est détecté au redémarrage et ajouté à l'historique).
+
+| Type | Exemple | Ce que cela signifie |
+|---|---|---|
+| Correctif | 1.2.3 → 1.2.4 | corrections seulement, redémarrage rapide |
+| Mise à jour mineure | 1.2.3 → 1.3.0 | nouveautés compatibles ; migration de base possible |
+| Mise à jour majeure | 1.2.3 → 2.0.0 | changements importants : lire les notes, prévoir une fenêtre de maintenance |
+
+**Publier une version (éditeur).**
+
+1. Construire les deux images avec le numéro de version intégré (le backend le compare au manifeste) puis les pousser : `docker build --build-arg APP_VERSION=1.1.0 -t ghcr.io/vincent-peron/nexthop-backend:1.1.0 backend` (et l'image `web`, sans argument).
+2. Ajouter la version à votre **fichier de mises à jour** (JSON, hébergé en https, par exemple GitHub Pages) : voir [update-manifest.example.json](update-manifest.example.json). Par version : `version` (`X.Y.Z`), `summary` (obligatoire), et facultativement `released_at` (`AAAA-MM-JJ`), `notes`, `notes_url` (https), `security`, `requires_migration`, `downtime` (`none` / `short` / `long`), `breaking` (liste) et `requires_from` (version minimale déjà installée pour y passer directement : sinon la mise à jour se fait en plusieurs étapes). Les clés inconnues sont ignorées ; un fichier invalide est refusé avec un message lisible dans l'écran du client, qui garde le dernier fichier valide.
+3. Chaque installation lit ce fichier **si un super-utilisateur l'a activé** (Administration › Mises à jour, ou `NEXTHOP_UPDATE_URL` dans `.env` pour pré-remplir l'adresse ; la vérification elle-même reste à activer). Tant que `APP_VERSION` est vide (image de développement), rien n'est comparé ni notifié.
+
+**Vie privée et sécurité.** La lecture du manifeste est le **seul appel sortant** de l'application : désactivée par défaut, elle n'envoie que la version installée (en-tête `User-Agent: NextHop/X.Y.Z`), aucun identifiant ni donnée métier. L'adresse doit être en **https** sans identifiants ; la cible est contrôlée **au moment de la connexion** (réseaux privés, boucle locale, lien local, `169.254.169.254`… refusés, y compris derrière un nom DNS), aucune redirection n'est suivie, délai et taille de réponse sont bornés. Le contenu du manifeste n'est affiché qu'en texte (jamais en HTML). La sauvegarde utilise `mariadb-dump` (livré dans l'image) avec le mot de passe passé par l'environnement du processus, est diffusée sans écriture sur disque, et coupe la réponse si le dump échoue (jamais de fichier tronqué présenté comme valide). Elle contient vos données et les secrets chiffrés : route réservée aux super-utilisateurs, limitée à 3 par 10 minutes et journalisée.
+
 ## Démarrage (développement natif)
 
 Prérequis : Node.js ≥ 22, Docker.

@@ -1,6 +1,6 @@
 import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
-import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle, phpipamImportThrottle } from '#start/limiter'
+import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle, phpipamImportThrottle, updateCheckThrottle, backupThrottle } from '#start/limiter'
 import { requires } from '#middleware/can_middleware'
 import { requireModule } from '#middleware/module_middleware'
 
@@ -61,6 +61,10 @@ router
             router.get('admin/license', '#controllers/license_controller.show')
             router.post('admin/license', '#controllers/license_controller.activate')
             router.delete('admin/license', '#controllers/license_controller.remove')
+            router.get('admin/updates', '#controllers/updates_controller.show')
+            router.post('admin/updates/check', '#controllers/updates_controller.check').use(updateCheckThrottle)
+            router.put('admin/updates/settings', '#controllers/updates_controller.settings')
+            router.get('admin/updates/backup', '#controllers/updates_controller.backup').use(backupThrottle)
             router.resource('users', '#controllers/users_controller').apiOnly()
             router.resource('groups', '#controllers/groups_controller').apiOnly()
             router.resource('object-permissions', '#controllers/object_permissions_controller').apiOnly()

@@ -1,4 +1,4 @@
-import { BadgeCheck, Boxes, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { BadgeCheck, Boxes, CircleArrowUp, Calculator, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -38,6 +38,7 @@ export const adminNav: NavSection[] = [
       { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
     ] },
     { to: '/admin/license', label: 'Licence & Modules', icon: BadgeCheck, superuser: true },
+    { to: '/admin/updates', label: 'Mises à jour', icon: CircleArrowUp, superuser: true },
     { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
       { to: '/admin/racks/device-types', label: "Types d'équipement", icon: Boxes, superuser: true },

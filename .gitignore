@@ -7,6 +7,8 @@ build/
 /backups/
 # Données MariaDB (docker-compose.yml) : fichiers binaires réels de la base, jamais commités
 /data/
+# Bac à sable de l'environnement de test (docker-compose.dev.yml) : copie de la base, jamais commitée
+/data-dev/
 
 # Fichier de verrouillage vide à la racine (aucun package.json ici)
 /package-lock.json

@@ -242,6 +242,12 @@ docker image prune -f                                # 6. (facultatif) supprimer
 
 La coupure est de quelques secondes (redémarrage de l'API). Les migrations sont **appliquées automatiquement mais jamais annulées automatiquement** : pour revenir en arrière après une mise à jour qui a modifié la base, remettez l'ancienne valeur de `NEXTHOP_VERSION` **et** restaurez la sauvegarde faite à l'étape 1 (§7.3). Utilisez toujours un numéro de version précis en production, pas `latest`.
 
+#### Être prévenu des nouvelles versions
+
+Dans **Administration › Mises à jour**, un super-utilisateur peut activer la vérification des nouvelles versions : NextHop lit alors de temps en temps le fichier de mises à jour publié par l'éditeur (adresse fournie avec votre livraison, éventuellement déjà pré-remplie par `NEXTHOP_UPDATE_URL` dans `.env`). Quand une version est disponible, un bandeau et une pastille préviennent les super-utilisateurs ; la page indique le **type** de mise à jour (correctif, mineure ou majeure), les alertes (sécurité, modification de la base de données, interruption prévue, changements pouvant affecter l'utilisation), les notes de version, permet de **télécharger une sauvegarde de la base**, et affiche les commandes ci-dessus, déjà complétées avec la bonne version. L'application ne se met pas à jour seule : ces commandes restent à lancer par un administrateur du serveur.
+
+La vérification est **désactivée par défaut** et c'est le seul appel sortant de l'application : elle n'envoie que la version installée, aucune donnée de votre base. Sans réseau sortant, ou si vous préférez, laissez-la désactivée : la procédure manuelle ci-dessus reste valable.
+
 ### 6.2 Mettre à jour les images de base (sécurité)
 
 L'image `mariadb` reçoit des correctifs de sécurité ; ceux de Caddy et de Node sont **inclus dans les images NextHop** : ils arrivent avec chaque nouvelle version publiée par l'éditeur (demandez-lui une version régulièrement, et en cas d'alerte de sécurité). Une fois par mois environ :
