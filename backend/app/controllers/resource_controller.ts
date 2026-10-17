@@ -33,6 +33,10 @@ export default abstract class ResourceController {
   protected async prepare(payload: Payload, _existing?: LucidRow): Promise<Payload> {
     return payload
   }
+  /** Filtres propres à un contrôleur (périodes, relations…) appliqués à la liste, après les filtres en liste blanche. */
+  protected refine(_query: any, _request: HttpContext['request']): void {}
+  /** Conditions de recherche supplémentaires (OU avec les colonnes de `searchColumns`) : ex. recherche par référence. */
+  protected extraSearch(_sub: any, _q: string): void {}
   protected async beforeDelete(_row: LucidRow): Promise<void> {}
   protected async afterSave(_row: LucidRow, _ctx: HttpContext): Promise<void> {}
 
@@ -92,8 +96,10 @@ export default abstract class ResourceController {
       const like = `%${escapeLike(q.trim())}%`
       query.where((sub: any) => {
         for (const c of this.searchColumns) sub.orWhereILike(c, like)
+        this.extraSearch(sub, q.trim())
       })
     }
+    this.refine(query, request)
     const sortable = new Set([this.defaultSort, 'id', 'created_at', ...Object.values(this.filters), ...this.searchColumns])
     const column = sortable.has(String(sort)) ? String(sort) : this.defaultSort
     query.orderBy(column, order === 'desc' ? 'desc' : 'asc')

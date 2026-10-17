@@ -9,12 +9,16 @@ import { deviceFields } from '@/composables/deviceFields'
 import { deviceStatusLabels, fmtDate } from '@/composables/useIp'
 import { confirmDialog, toast } from '@/composables/useUi'
 import { useAuth } from '@/stores/auth'
+import { useModules } from '@/stores/modules'
+import ChangeStatusBadge from '@/components/ChangeStatusBadge.vue'
+import { changeTypeLabels, effectiveDate, fmtDateTime } from '@/composables/exploitation'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const auth = useAuth()
 const device = ref<any>(null)
-const tab = ref<'info' | 'images' | 'log'>('info')
+const tab = ref<'info' | 'images' | 'log' | 'changes'>('info')
+const modules = useModules()
 
 async function load() {
   device.value = await api.get(`/devices/${props.id}`)
@@ -22,6 +26,25 @@ async function load() {
 onMounted(load)
 
 const canChange = computed(() => auth.can('change', 'device'))
+
+// ---- Changements réseau (module Exploitation) : historique déclaré des modifications qui ont touché cet équipement
+const showChanges = computed(() => modules.enabledModules.exploitation && auth.can('view', 'network_change'))
+const changes = ref<any[]>([])
+const changesTotal = ref(0)
+const changesLoaded = ref(false)
+async function openChanges() {
+  tab.value = 'changes'
+  if (changesLoaded.value) return
+  try {
+    const res = await api.get<Page<any>>('/network-changes', { device_id: props.id, per_page: 10 })
+    changes.value = res.data
+    changesTotal.value = res.meta.total
+  } catch {
+    changes.value = []
+  } finally {
+    changesLoaded.value = true
+  }
+}
 const canDelete = computed(() => auth.can('delete', 'device'))
 const deviceName = computed(() => device.value?.name ?? `Équipement #${props.id}`)
 
@@ -122,6 +145,7 @@ function openLog() {
     <div class="mb-3 flex gap-1 border-b border-slate-200">
       <button class="-mb-px border-b-2 px-4 py-2 text-sm font-medium" :class="tab === 'info' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'" @click="tab = 'info'">Informations</button>
       <button class="-mb-px border-b-2 px-4 py-2 text-sm font-medium" :class="tab === 'images' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'" @click="tab = 'images'">Images</button>
+      <button v-if="showChanges" class="-mb-px border-b-2 px-4 py-2 text-sm font-medium" :class="tab === 'changes' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'" @click="openChanges">Changements réseau</button>
       <button class="-mb-px border-b-2 px-4 py-2 text-sm font-medium" :class="tab === 'log' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'" @click="openLog">Journal des modifications</button>
     </div>
 
@@ -179,6 +203,30 @@ function openLog() {
         <p v-if="imgError[f.key]" class="mt-2 text-xs text-red-600">{{ imgError[f.key] }}</p>
         <p class="mt-2 text-xs text-slate-400">PNG, JPEG ou WEBP, 5 Mo maximum.</p>
       </div>
+    </div>
+
+    <!-- ---- Changements réseau (registre déclaratif du module Exploitation) -->
+    <div v-if="showChanges" v-show="tab === 'changes'" class="card">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-3">
+        <p class="text-sm text-slate-500">{{ changesTotal }} changement(s) déclaré(s) sur cet équipement.</p>
+        <div class="flex gap-2">
+          <RouterLink :to="`/exploitation/changes?device_id=${id}`" class="btn-default btn-sm">Voir dans le journal</RouterLink>
+          <RouterLink v-if="auth.can('add', 'network_change')" :to="`/exploitation/changes/new?device=${id}`" class="btn-add btn-sm">Déclarer un changement</RouterLink>
+        </div>
+      </div>
+      <table class="w-full">
+        <thead class="border-b border-slate-200 bg-surface"><tr><th class="th">Référence</th><th class="th">Date</th><th class="th">Changement</th><th class="th">Type</th><th class="th">Statut</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr v-for="c in changes" :key="c.id" class="hover:bg-slate-50">
+            <td class="td whitespace-nowrap font-mono text-xs"><RouterLink :to="`/exploitation/changes/${c.id}`" class="text-brand-700 hover:underline">{{ c.reference }}</RouterLink></td>
+            <td class="td whitespace-nowrap text-slate-600">{{ fmtDateTime(effectiveDate(c)) }}</td>
+            <td class="td"><RouterLink :to="`/exploitation/changes/${c.id}`" class="font-medium text-slate-900 hover:underline">{{ c.title }}</RouterLink></td>
+            <td class="td whitespace-nowrap text-slate-600">{{ changeTypeLabels[c.type] ?? c.type }}</td>
+            <td class="td"><ChangeStatusBadge :status="c.status" /></td>
+          </tr>
+          <tr v-if="!changes.length"><td colspan="5" class="td py-8 text-center text-slate-400">Aucun changement déclaré sur cet équipement.</td></tr>
+        </tbody>
+      </table>
     </div>
 
     <!-- ---- Journal des modifications -->

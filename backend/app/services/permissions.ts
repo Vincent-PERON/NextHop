@@ -77,6 +77,13 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     constraintFields: ['id', 'site_id', 'status'],
     extraActions: [{ key: 'cancel', label: 'Annuler une ronde (elle reste visible, étiquetée « annulée »)' }],
   },
+
+  // Module Exploitation (licence `exploitation`) : registre des modifications réseau et incidents. La consultation n'est PAS
+  // accordée d'office : les configurations et analyses d'incident sont sensibles, on les réserve à ceux à qui on les confie.
+  // Pas de suppression attribuable : un registre ne s'efface pas (un changement s'annule, il ne disparaît pas) ; seul un
+  // super-utilisateur peut supprimer, et l'audit en garde la trace.
+  { key: 'network_change', label: 'Changement réseau', group: 'Exploitation', grantable: ['view', 'add', 'change'], constraintFields: ['id', 'site_id', 'type', 'status', 'reason'] },
+  { key: 'network_incident', label: 'Incident réseau', group: 'Exploitation', grantable: ['view', 'add', 'change'], constraintFields: ['id', 'site_id', 'status'] },
 ]
 
 export const TYPE_BY_KEY = new Map(OBJECT_TYPES.map((t) => [t.key, t]))

@@ -10,6 +10,7 @@ export default class ModuleSetting extends BaseModel {
   @column({ consume: (v) => Boolean(v) }) declare fiberCircuitEnabled: boolean
   @column({ consume: (v) => Boolean(v) }) declare phpipamImportEnabled: boolean
   @column({ consume: (v) => Boolean(v) }) declare rackInspectionEnabled: boolean
+  @column({ consume: (v) => Boolean(v) }) declare exploitationEnabled: boolean
   @column.dateTime({ autoCreate: true }) declare createdAt: DateTime
   @column.dateTime({ autoCreate: true, autoUpdate: true }) declare updatedAt: DateTime | null
 }

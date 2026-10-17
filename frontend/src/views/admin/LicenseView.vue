@@ -9,7 +9,7 @@ import { confirmDialog, toast } from '@/composables/useUi'
 interface LicensePayload { id: string; customerName: string; features: string[]; issuedAt: string; expiresAt: string; instanceId?: string }
 interface LicenseStatus { instanceId: string; present: boolean; valid: boolean; expired: boolean; reason?: string; payload?: LicensePayload }
 
-const featureLabels: Record<string, string> = { modules: 'Modules optionnels', ldap_sso: 'Connexion LDAP/SSO', phpipam_import: 'Import phpIPAM (à l\'acte)', rack_inspection: 'Ronde des baies' }
+const featureLabels: Record<string, string> = { modules: 'Modules optionnels', ldap_sso: 'Connexion LDAP/SSO', phpipam_import: 'Import phpIPAM (à l\'acte)', rack_inspection: 'Ronde des baies', exploitation: 'Exploitation (registre des modifications réseau)' }
 
 const modules = useModules()
 const status = ref<LicenseStatus | null>(null)
@@ -64,7 +64,7 @@ async function remove() {
   toast('Licence retirée.')
 }
 
-async function toggleModule(field: 'pabx_circuit_enabled' | 'fiber_circuit_enabled' | 'phpipam_import_enabled' | 'rack_inspection_enabled', enabled: boolean) {
+async function toggleModule(field: 'pabx_circuit_enabled' | 'fiber_circuit_enabled' | 'phpipam_import_enabled' | 'rack_inspection_enabled' | 'exploitation_enabled', enabled: boolean) {
   savingModule.value = true
   moduleError.value = ''
   try {
@@ -73,6 +73,7 @@ async function toggleModule(field: 'pabx_circuit_enabled' | 'fiber_circuit_enabl
       fiber_circuit_enabled: modules.flags.fiber_circuit_enabled,
       phpipam_import_enabled: modules.flags.phpipam_import_enabled,
       rack_inspection_enabled: modules.flags.rack_inspection_enabled,
+      exploitation_enabled: modules.flags.exploitation_enabled,
       [field]: enabled,
     })
     await modules.refresh()
@@ -220,10 +221,29 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'n
             <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-surface transition-transform" :class="modules.flags.rack_inspection_enabled ? 'translate-x-5' : ''" />
           </button>
         </div>
+        <div class="flex items-center justify-between gap-3 py-3 last:pb-0">
+          <span>
+            <span class="block font-semibold text-slate-800">Exploitation</span>
+            <span class="block text-sm text-slate-500">Registre des modifications réseau (changements, incidents, historique par équipement). Licence dédiée, indépendante de « modules ».</span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="modules.flags.exploitation_enabled"
+            aria-label="Activer le module Exploitation"
+            class="relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            :class="modules.flags.exploitation_enabled ? 'bg-green-600' : 'bg-slate-300'"
+            :disabled="savingModule || !modules.exploitationLicensed"
+            @click="toggleModule('exploitation_enabled', !modules.flags.exploitation_enabled)"
+          >
+            <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-surface transition-transform" :class="modules.flags.exploitation_enabled ? 'translate-x-5' : ''" />
+          </button>
+        </div>
       </div>
       <p v-if="!modules.licensed" class="mt-3 text-sm text-amber-700">Aucune licence « modules » valide : PABX et Liaison fibre restent inactifs quel que soit le réglage ci-dessus.</p>
       <p v-if="!modules.phpipamImportLicensed" class="mt-1 text-sm text-amber-700">Aucune licence (ni « modules » ni « import phpIPAM ») : l'import phpIPAM reste inactif.</p>
       <p v-if="!modules.rackInspectionLicensed" class="mt-1 text-sm text-amber-700">Aucune licence « ronde des baies » : ce module reste inactif.</p>
+      <p v-if="!modules.exploitationLicensed" class="mt-1 text-sm text-amber-700">Aucune licence « exploitation » : ce module reste inactif.</p>
       <p v-if="moduleError" class="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ moduleError }}</p>
     </div>
   </div>
