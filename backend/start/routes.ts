@@ -1,6 +1,6 @@
 import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
-import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle, phpipamImportThrottle, updateCheckThrottle, backupThrottle, applyUpdateThrottle } from '#start/limiter'
+import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle, phpipamImportThrottle, updateCheckThrottle, backupThrottle, applyUpdateThrottle, configCollectThrottle } from '#start/limiter'
 import { requires } from '#middleware/can_middleware'
 import { requireModule } from '#middleware/module_middleware'
 
@@ -69,6 +69,17 @@ router
             router.get('admin/license', '#controllers/license_controller.show')
             router.post('admin/license', '#controllers/license_controller.activate')
             router.delete('admin/license', '#controllers/license_controller.remove')
+            // Exploitation : sources de configuration des équipements (identifiants d'accès au réseau → super-utilisateurs)
+            router.get('admin/config-sources/drivers', '#controllers/config_sources_controller.drivers').use(requireModule('exploitation'))
+            router.get('admin/config-sources', '#controllers/config_sources_controller.index').use(requireModule('exploitation'))
+            router.post('admin/config-sources', '#controllers/config_sources_controller.store').use(requireModule('exploitation'))
+            router.put('admin/config-sources/:id', '#controllers/config_sources_controller.update').use(requireModule('exploitation'))
+            router.delete('admin/config-sources/:id', '#controllers/config_sources_controller.destroy').use(requireModule('exploitation'))
+            router.post('admin/config-sources/:id/probe', '#controllers/config_sources_controller.probe').use([requireModule('exploitation'), configCollectThrottle])
+            router.post('admin/config-sources/:id/trust', '#controllers/config_sources_controller.trust').use([requireModule('exploitation'), configCollectThrottle])
+            router.post('admin/config-sources/:id/preview', '#controllers/config_sources_controller.preview').use([requireModule('exploitation'), configCollectThrottle])
+            router.post('admin/config-sources/:id/run', '#controllers/config_sources_controller.run').use([requireModule('exploitation'), configCollectThrottle])
+            router.post('admin/config-sources/:id/rebase', '#controllers/config_sources_controller.rebase').use([requireModule('exploitation'), configCollectThrottle])
             router.get('admin/updates', '#controllers/updates_controller.show')
             router.post('admin/updates/check', '#controllers/updates_controller.check').use(updateCheckThrottle)
             router.put('admin/updates/settings', '#controllers/updates_controller.settings')
@@ -102,6 +113,7 @@ router
         // --- Exploitation (module sous licence dédiée `exploitation`) : registre des modifications réseau et incidents
         router.resource('network-changes', '#controllers/network_changes_controller').apiOnly().use('*', requireModule('exploitation'))
         router.post('network-changes/:id/status', [NetworkChangesController, 'setStatus']).use([requires(['change', 'network_change']), requireModule('exploitation')])
+        router.post('network-changes/:id/review', [NetworkChangesController, 'review']).use([requires(['change', 'network_change']), requireModule('exploitation')])
         router.resource('network-incidents', '#controllers/network_incidents_controller').apiOnly().use('*', requireModule('exploitation'))
         router.post('network-incidents/:id/events', [NetworkIncidentsController, 'addEvent']).use([requires(['change', 'network_incident']), requireModule('exploitation')])
         router.delete('network-incidents/:id/events/:eventId', [NetworkIncidentsController, 'removeEvent']).use([requires(['change', 'network_incident']), requireModule('exploitation')])

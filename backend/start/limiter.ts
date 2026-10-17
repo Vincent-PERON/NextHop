@@ -41,3 +41,8 @@ export const backupThrottle = limiter.define('db_backup', (ctx) =>
 export const applyUpdateThrottle = limiter.define('update_apply', (ctx) =>
   limiter.allowRequests(3).every('10 minutes').usingKey(`update_apply_${ctx.request.ip()}`)
 )
+
+/** Actions qui contactent un équipement (empreinte, aperçu, collecte) : plafond pour ne pas servir à sonder le réseau. */
+export const configCollectThrottle = limiter.define('config_collect', (ctx) =>
+  limiter.allowRequests(20).every('1 minute').usingKey(`config_collect_${ctx.request.ip()}`)
+)

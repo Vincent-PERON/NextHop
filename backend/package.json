@@ -49,6 +49,7 @@
     "@types/node-cron": "^3.0.11",
     "@types/nodemailer": "8.0.2",
     "@types/pdfkit": "^0.13.9",
+    "@types/ssh2": "1.15.6",
     "esbuild": "0.28.2",
     "eslint": "^9.26.0",
     "hot-hook": "^0.4.0",
@@ -77,7 +78,8 @@
     "nodemailer": "10.0.10",
     "openid-client": "6.8.8",
     "pdfkit": "^0.15.1",
-    "reflect-metadata": "^0.2.2"
+    "reflect-metadata": "^0.2.2",
+    "ssh2": "1.17.0"
   },
   "hotHook": {
     "boundaries": [

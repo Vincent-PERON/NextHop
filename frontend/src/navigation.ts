@@ -1,4 +1,4 @@
-import { BadgeCheck, Boxes, GitCommitHorizontal, Siren, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { BadgeCheck, Boxes, GitCommitHorizontal, Radar, Siren, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -44,6 +44,9 @@ export const adminNav: NavSection[] = [
       { to: '/admin/rack-inspection/schedules', label: 'Plannings', icon: ClipboardList, superuser: true, moduleKey: 'rack_inspection' },
       { to: '/admin/rack-inspection/recipients', label: 'Destinataires des comptes-rendus', icon: Mail, superuser: true, moduleKey: 'rack_inspection' },
       { to: '/admin/rack-inspection/rounds', label: 'Rondes générées', icon: ClipboardCheck, superuser: true, moduleKey: 'rack_inspection' },
+    ] },
+    { label: 'Exploitation', icon: Radar, superuser: true, children: [
+      { to: '/admin/exploitation/sources', label: 'Collecte des configurations', icon: Radar, superuser: true, moduleKey: 'exploitation' },
     ] },
     { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
