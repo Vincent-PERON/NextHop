@@ -2,11 +2,11 @@ import type { HttpContext } from '@adonisjs/core/http'
 import ModuleSetting from '#models/module_setting'
 import { moduleSettingsValidator } from '#validators/modules'
 import { audit, diffOf } from '#services/audit'
-import { modulesLicensed, phpipamImportLicensed, rackInspectionLicensed } from '#services/modules'
+import { exploitationLicensed, modulesLicensed, phpipamImportLicensed, rackInspectionLicensed } from '#services/modules'
 import { hasFeature } from '#services/license'
 import { unprocessable } from '#exceptions/unprocessable'
 
-const DEFAULT_FLAGS = { pabx_circuit_enabled: false, fiber_circuit_enabled: false, phpipam_import_enabled: false, rack_inspection_enabled: false }
+const DEFAULT_FLAGS = { pabx_circuit_enabled: false, fiber_circuit_enabled: false, phpipam_import_enabled: false, rack_inspection_enabled: false, exploitation_enabled: false }
 
 export default class ModulesController {
   /** Accessible à tout utilisateur authentifié : la navigation en a besoin pour masquer un module (ou la connexion LDAP/SSO) sans licence. */
@@ -19,6 +19,7 @@ export default class ModulesController {
       phpipam_import_licensed: await phpipamImportLicensed(),
       ldap_sso_licensed: await hasFeature('ldap_sso'),
       rack_inspection_licensed: await rackInspectionLicensed(),
+      exploitation_licensed: await exploitationLicensed(),
     }
   }
 
@@ -34,6 +35,9 @@ export default class ModulesController {
     if (payload.rackInspectionEnabled && !(await rackInspectionLicensed())) {
       return unprocessable('Licence requise pour activer un module.')
     }
+    if (payload.exploitationEnabled && !(await exploitationLicensed())) {
+      return unprocessable('Licence requise pour activer un module.')
+    }
     const existing = await ModuleSetting.find(1)
     const before = existing?.serialize() ?? DEFAULT_FLAGS
     const row = existing ?? new ModuleSetting()
@@ -46,6 +50,7 @@ export default class ModulesController {
       licensed: await modulesLicensed(),
       phpipam_import_licensed: await phpipamImportLicensed(),
       rack_inspection_licensed: await rackInspectionLicensed(),
+      exploitation_licensed: await exploitationLicensed(),
     }
   }
 }

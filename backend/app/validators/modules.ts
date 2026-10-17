@@ -7,6 +7,7 @@ export const moduleSettingsValidator = vine.compile(
       fiber_circuit_enabled: vine.boolean(),
       phpipam_import_enabled: vine.boolean(),
       rack_inspection_enabled: vine.boolean(),
+      exploitation_enabled: vine.boolean(),
     })
     .toCamelCase()
 )

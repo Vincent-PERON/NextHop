@@ -11,6 +11,8 @@ const SubnetsController = () => import('#controllers/subnets_controller')
 const ScansController = () => import('#controllers/scans_controller')
 const RackInspectionRoundsController = () => import('#controllers/rack_inspection_rounds_controller')
 const RackInspectionSchedulesController = () => import('#controllers/rack_inspection_schedules_controller')
+const NetworkChangesController = () => import('#controllers/network_changes_controller')
+const NetworkIncidentsController = () => import('#controllers/network_incidents_controller')
 
 router
   .group(() => {
@@ -97,6 +99,15 @@ router
         router.post('rack-inspection-rounds/:id/complete', [RackInspectionRoundsController, 'complete']).use([requires(['change', 'rack_inspection_round']), requireModule('rack_inspection'), smtpTestThrottle])
         router.post('rack-inspection-rounds/:id/resend-report', [RackInspectionRoundsController, 'resendReport']).use([requires(['change', 'rack_inspection_round']), requireModule('rack_inspection'), smtpTestThrottle])
         router.get('rack-inspection-rounds/:id/report.pdf', [RackInspectionRoundsController, 'report']).use([requires(['view', 'rack_inspection_round']), requireModule('rack_inspection')])
+        // --- Exploitation (module sous licence dédiée `exploitation`) : registre des modifications réseau et incidents
+        router.resource('network-changes', '#controllers/network_changes_controller').apiOnly().use('*', requireModule('exploitation'))
+        router.post('network-changes/:id/status', [NetworkChangesController, 'setStatus']).use([requires(['change', 'network_change']), requireModule('exploitation')])
+        router.resource('network-incidents', '#controllers/network_incidents_controller').apiOnly().use('*', requireModule('exploitation'))
+        router.post('network-incidents/:id/events', [NetworkIncidentsController, 'addEvent']).use([requires(['change', 'network_incident']), requireModule('exploitation')])
+        router.delete('network-incidents/:id/events/:eventId', [NetworkIncidentsController, 'removeEvent']).use([requires(['change', 'network_incident']), requireModule('exploitation')])
+        router.post('network-incidents/:id/actions', [NetworkIncidentsController, 'addAction']).use([requires(['change', 'network_incident']), requireModule('exploitation')])
+        router.put('network-incidents/:id/actions/:actionId', [NetworkIncidentsController, 'updateAction']).use([requires(['change', 'network_incident']), requireModule('exploitation')])
+        router.delete('network-incidents/:id/actions/:actionId', [NetworkIncidentsController, 'removeAction']).use([requires(['change', 'network_incident']), requireModule('exploitation')])
         router.get('custom-fields/definitions', '#controllers/custom_fields_controller.definitions').use(requires(['view', 'ip_address']))
         router.resource('custom-fields', '#controllers/custom_fields_controller').apiOnly() // super-utilisateurs (type non attribuable)
         router.resource('site-groups', '#controllers/site_groups_controller').apiOnly()

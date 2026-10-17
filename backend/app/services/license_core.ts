@@ -32,7 +32,8 @@ const AES_KEY_HEX = '607b96e0fd60ea7338c52a9c26577bb2622da969f569a43fb33cb95aa20
 // pour couvrir aussi l'import — voir #services/modules (phpipamImportLicensed).
 // `rack_inspection` (ronde des baies) est lui aussi indépendant de `modules` : métier différent
 // (inspection physique), jamais débloqué automatiquement par une licence « modules ».
-export const LICENSE_FEATURES = ['modules', 'ldap_sso', 'phpipam_import', 'rack_inspection'] as const
+// `exploitation` (registre des modifications réseau, puis suivi d'exploitation) est de même indépendant : métier différent.
+export const LICENSE_FEATURES = ['modules', 'ldap_sso', 'phpipam_import', 'rack_inspection', 'exploitation'] as const
 export type LicenseFeature = (typeof LICENSE_FEATURES)[number]
 
 export interface LicensePayload {
