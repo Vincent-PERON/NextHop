@@ -81,6 +81,11 @@ export default defineConfig({
       file: () => import('#services/rack_inspection_scheduler').then((m) => m.startRackInspectionScheduler()),
       environment: ['web'],
     },
+    // Collecte périodique des configurations d'équipements (module Exploitation) : même contrainte, serveur HTTP seulement.
+    {
+      file: () => import('#services/config_audit/scheduler').then((m) => m.startConfigAuditScheduler()),
+      environment: ['web'],
+    },
   ],
 
   /*

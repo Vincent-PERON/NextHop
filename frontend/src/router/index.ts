@@ -62,6 +62,7 @@ const router = createRouter({
         { path: 'admin/rack-inspection/schedules', name: 'admin-rack-inspection-schedules', component: () => import('@/views/admin/RackInspectionSchedulesView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
         { path: 'admin/rack-inspection/recipients', name: 'admin-rack-inspection-recipients', component: () => import('@/views/admin/RackInspectionRecipientsView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
         { path: 'admin/rack-inspection/rounds', name: 'admin-rack-inspection-rounds', component: () => import('@/views/admin/RackInspectionRoundsView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
+        { path: 'admin/exploitation/sources', name: 'admin-config-sources', component: () => import('@/views/admin/ConfigSourcesView.vue'), meta: { section: ['Administration', 'Exploitation'], superuser: true, module: 'exploitation' } },
         { path: 'admin/racks', redirect: '/admin/racks/devices' },
         { path: 'admin/racks/devices', name: 'admin-devices', component: () => import('@/views/DevicesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },
         { path: 'admin/racks/device-types', name: 'admin-device-types', component: () => import('@/views/DeviceTypesView.vue'), meta: { section: ['Administration', 'Baies'], superuser: true } },

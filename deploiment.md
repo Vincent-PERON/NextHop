@@ -440,6 +440,16 @@ Avant de déclarer l'installation en production, vérifiez chaque point :
 
 ---
 
+### 9.7 Collecte automatique des configurations (module Exploitation, facultatif)
+
+Le module Exploitation peut lire lui-même la configuration des équipements (Administration › Exploitation › Collecte des configurations) et créer un changement dans le journal quand il détecte l'ajout ou la modification d'une interface VLAN de niveau 3, la modification d'un trunk 802.1Q ou l'ajout d'une règle de pare-feu.
+
+- **Flux réseau** : le conteneur `backend` doit pouvoir joindre les équipements en **SSH (22)** ou, pour un FortiGate, en **HTTPS (443)** (API REST). Ouvrez ces flux depuis le serveur NextHop uniquement. Aucune variable d'environnement supplémentaire.
+- **Comptes en lecture seule** : créez sur chaque équipement un compte dédié à NextHop, limité à la lecture de la configuration (FortiGate : administrateur API avec profil lecture seule). NextHop enregistre ce secret **chiffré** (clé `APP_KEY`) ; sauvegardez donc `.env` comme indiqué plus haut.
+- **Empreinte** : avant la première connexion, un super-utilisateur compare et **approuve** l'empreinte du serveur SSH / du certificat. Une empreinte différente interrompt la collecte (équipement remplacé… ou usurpation) jusqu'à nouvelle approbation.
+- **Adresses refusées** : boucle locale, lien local (dont le service de métadonnées des clouds), multidiffusion et adresses réservées ; les réseaux privés sont permis.
+- NextHop ne conserve **jamais la configuration brute** : seulement un modèle réduit (VLAN L3, trunks, règles) dont les extraits sont expurgés des mots de passe, clés et communautés SNMP.
+
 ## 10. Dépannage
 
 | Symptôme | Cause probable | Que faire |

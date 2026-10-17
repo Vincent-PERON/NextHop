@@ -18,7 +18,7 @@ const STATUS_LABELS: Record<ChangeStatus, string> = { planned: 'planifié', done
 // colonnes de la liste : on n'embarque pas les gros champs texte (configurations) tant qu'on n'ouvre pas la fiche
 const LIST_COLUMNS = [
   'id', 'title', 'type', 'reason', 'status', 'incident_id', 'site_id', 'author_id', 'planned_for', 'performed_at', 'rolled_back_at',
-  'external_ref', 'other_targets', 'created_at', 'updated_at',
+  'external_ref', 'other_targets', 'source', 'needs_review', 'created_at', 'updated_at',
 ]
 
 /**
@@ -33,7 +33,7 @@ export default class NetworkChangesController extends ResourceController {
   protected updateValidator = networkChangeUpdateValidator
   protected hasSlug = false
   protected searchColumns = ['title', 'description', 'external_ref', 'other_targets']
-  protected filters = { type: 'type', status: 'status', reason: 'reason', site_id: 'site_id', incident_id: 'incident_id', author_id: 'author_id' }
+  protected filters = { type: 'type', status: 'status', reason: 'reason', site_id: 'site_id', incident_id: 'incident_id', author_id: 'author_id', source: 'source', needs_review: 'needs_review' }
   protected defaultSort = 'created_at'
 
   private pendingDevices: number[] | null = null
@@ -100,6 +100,8 @@ export default class NetworkChangesController extends ResourceController {
       }
       this.pendingDevices = ids
     } else this.pendingDevices = existing ? null : []
+    // un utilisateur qui complète un changement détecté automatiquement l'a relu : il n'est plus « à qualifier »
+    if (existing?.source === 'auto') rest.needsReview = false
     if (existing) delete rest.status // le statut ne change que par la route dédiée
     return rest
   }
@@ -153,6 +155,19 @@ export default class NetworkChangesController extends ResourceController {
     const diff: Record<string, [unknown, unknown]> = {}
     for (const k of Object.keys(after)) if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) diff[k] = [before[k] ?? null, after[k] ?? null]
     await audit(ctx, 'update', this.entity, row.id, { label: await this.auditLabel(row), diff })
+    return this.serializeRow(await this.query().where('id', row.id).firstOrFail())
+  }
+
+  /** Marque un changement détecté automatiquement comme relu (« qualifié ») sans le modifier. */
+  async review(ctx: HttpContext) {
+    await authorize(ctx, 'change', this.entity)
+    const row = (await findScoped(ctx, NetworkChange, this.entity, 'change', ctx.params.id)) as NetworkChange
+    if (row.source !== 'auto') return conflict("Seuls les changements détectés automatiquement se qualifient.")
+    if (row.needsReview) {
+      row.needsReview = false
+      await row.save()
+      await audit(ctx, 'update', this.entity, row.id, { label: await this.auditLabel(row), diff: { needs_review: [true, false] } })
+    }
     return this.serializeRow(await this.query().where('id', row.id).firstOrFail())
   }
 }

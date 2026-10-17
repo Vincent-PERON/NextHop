@@ -31,6 +31,10 @@ export default class NetworkChange extends BaseModel {
   @column() declare statusNote: string | null
   @column() declare externalRef: string | null
   @column() declare otherTargets: string | null
+  /** « manual » (déclaré) ou « auto » (détecté dans la configuration d'un équipement). */
+  @column() declare source: 'manual' | 'auto'
+  /** Détecté automatiquement et pas encore relu par un utilisateur. */
+  @column({ consume: (v) => Boolean(v) }) declare needsReview: boolean
   @belongsTo(() => NetworkIncident, { foreignKey: 'incidentId' }) declare incident: BelongsTo<typeof NetworkIncident>
   @belongsTo(() => Site) declare site: BelongsTo<typeof Site>
   @belongsTo(() => User, { foreignKey: 'authorId' }) declare author: BelongsTo<typeof User>
