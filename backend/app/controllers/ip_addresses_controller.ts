@@ -71,7 +71,6 @@ export default class IpAddressesController extends ResourceController {
     payload.address = ip.value
     delete payload.ip
     if (payload.mac) payload.mac = payload.mac.toLowerCase().replaceAll('-', ':')
-    if (payload.hostname) payload.hostname = payload.hostname.toLowerCase()
     // Champs personnalisés : remplacés en bloc s'ils sont fournis ; à la création, les champs obligatoires sont exigés
     if ('customFields' in payload || !existing) {
       payload.customFields = validateCustomValues(payload.customFields, await listCustomFields())

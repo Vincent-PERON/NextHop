@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ChevronsRight, House, Pencil, Scissors, Trash2, Wand2, X } from 'lucide-vue-next'
+import { ChevronsRight, CircleCheck, Gauge, House, Network, Pencil, Route, Scissors, Tag, Trash2, Wand2, X } from 'lucide-vue-next'
 import { api, ApiError } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import CrudTable from '@/components/CrudTable.vue'
@@ -114,6 +114,14 @@ async function remove() {
     toast(e instanceof ApiError ? e.message : 'Suppression impossible.', 'error')
   }
 }
+
+/** Couleurs de la carte « Utilisation » : mêmes seuils que la barre (70 % / 90 %). */
+const usageAccent = (p: number) =>
+  p >= 90
+    ? { border: 'border-l-red-500', icon: 'bg-red-50 text-red-600', text: 'text-red-700' }
+    : p >= 70
+      ? { border: 'border-l-amber-500', icon: 'bg-amber-50 text-amber-600', text: 'text-amber-700' }
+      : { border: 'border-l-brand-500', icon: 'bg-brand-50 text-brand-600', text: 'text-brand-700' }
 </script>
 
 <template>
@@ -139,14 +147,29 @@ async function remove() {
         <span class="text-xs text-slate-400">IPv{{ subnet.version }} · plage utilisable <span class="font-mono">{{ subnet.usage.first }}</span> → <span class="font-mono">{{ subnet.usage.last }}</span></span>
       </div>
       <UsageBar :percent="subnet.usage.percent" :label="`${subnet.usage.percent.toFixed(1)} %`" />
-      <dl class="mt-3 grid grid-cols-3 gap-3 text-sm">
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP utilisées</dt><dd class="text-sm font-semibold text-slate-800">{{ nf(subnet.usage.used) }}</dd></div>
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">IP libres</dt><dd class="text-sm font-semibold text-green-700">{{ nf(subnet.usage.free) }}</dd></div>
-        <div class="rounded bg-slate-50 px-3 py-2"><dt class="text-xs uppercase text-slate-400">Utilisation</dt><dd class="text-sm font-semibold text-brand-700">{{ subnet.usage.percent.toFixed(1) }} %</dd></div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="flex items-center gap-3 rounded-lg border border-slate-200 border-l-4 border-l-slate-500 bg-white px-4 py-3 shadow-sm">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><Network :size="16" /></span>
+          <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">IP utilisées</dt><dd class="text-lg font-bold leading-tight text-slate-900">{{ nf(subnet.usage.used) }}</dd></div>
+        </div>
+        <div class="flex items-center gap-3 rounded-lg border border-slate-200 border-l-4 border-l-green-500 bg-white px-4 py-3 shadow-sm">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600"><CircleCheck :size="16" /></span>
+          <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">IP libres</dt><dd class="text-lg font-bold leading-tight text-green-700">{{ nf(subnet.usage.free) }}</dd></div>
+        </div>
+        <div class="flex items-center gap-3 rounded-lg border border-slate-200 border-l-4 bg-white px-4 py-3 shadow-sm" :class="usageAccent(subnet.usage.percent).border">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" :class="usageAccent(subnet.usage.percent).icon"><Gauge :size="16" /></span>
+          <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Utilisation</dt><dd class="text-lg font-bold leading-tight" :class="usageAccent(subnet.usage.percent).text">{{ subnet.usage.percent.toFixed(1) }} %</dd></div>
+        </div>
       </dl>
-      <dl class="mt-3 grid gap-x-8 gap-y-1 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
-        <div class="flex gap-2"><dt class="w-24 text-slate-500">Passerelle</dt><dd class="font-mono">{{ subnet.gateway ?? '—' }}</dd></div>
-        <div class="flex gap-2"><dt class="w-24 text-slate-500">VLAN</dt><dd>{{ vlanLabel ?? '—' }}</dd></div>
+      <dl class="mt-3 grid gap-3 sm:grid-cols-2">
+        <div class="flex items-center gap-3 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><Route :size="16" /></span>
+          <div><dt class="text-xs font-medium uppercase tracking-wide text-brand-700">Passerelle</dt><dd class="font-mono text-lg font-bold leading-tight text-slate-900">{{ subnet.gateway ?? '—' }}</dd></div>
+        </div>
+        <div class="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><Tag :size="16" /></span>
+          <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">VLAN</dt><dd class="text-sm font-semibold leading-tight text-slate-900">{{ vlanLabel ?? '—' }}</dd></div>
+        </div>
       </dl>
     </section>
 

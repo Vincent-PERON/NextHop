@@ -13,5 +13,5 @@ const table = ref<InstanceType<typeof SubnetTable> | null>(null)
   <PageHeader title="Sous-réseaux" subtitle="Création des sous-réseaux (aucun chevauchement autorisé). La gestion des adresses IP se fait depuis l'application : ouvrez un sous-réseau.">
     <button v-if="auth.can('add', 'subnet')" class="btn-add" @click="table?.openCreate()"><Plus :size="14" /> Ajouter un sous-réseau</button>
   </PageHeader>
-  <SubnetTable ref="table" />
+  <SubnetTable ref="table" manage />
 </template>
