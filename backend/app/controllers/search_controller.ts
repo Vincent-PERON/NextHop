@@ -99,6 +99,7 @@ export default class SearchController {
       query
         .where((w: any) => {
           w.whereILike('name', like).orWhereILike('description', like).orWhereILike('gateway', like)
+          w.orWhereIn('site_id', (s: any) => s.from('sites').select('id').whereILike('initials', like))
           if (range) w.orWhere((c: any) => c.where('version', range.version).where('network_start', '<=', range.end.toString()).where('network_end', '>=', range.start.toString()))
         })
         .preload('site')
@@ -168,11 +169,11 @@ export default class SearchController {
 
     const sites = await run('sites', Site, (query) =>
       query
-        .where((w: any) => w.whereILike('name', like).orWhereILike('facility', like).orWhereILike('description', like).orWhereILike('physical_address', like))
+        .where((w: any) => w.whereILike('name', like).orWhereILike('initials', like).orWhereILike('facility', like).orWhereILike('description', like).orWhereILike('physical_address', like))
         .preload('siteGroup')
         .orderBy('name')
     )
-    out.sites = sites.map((s: Site) => ({ id: s.id, name: s.name, status: s.status, facility: s.facility, description: s.description, site_group_name: s.siteGroup?.name ?? null }))
+    out.sites = sites.map((s: Site) => ({ id: s.id, name: s.name, initials: s.initials, status: s.status, facility: s.facility, description: s.description, site_group_name: s.siteGroup?.name ?? null }))
 
     const racks = await run('racks', Rack, (query) =>
       query

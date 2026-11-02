@@ -9,6 +9,7 @@ import { assertMaskLimits, createSubnet, normalizeNetworkFields, splitSubnet, su
 import AuditLog from '#models/audit_log'
 import { unprocessable } from '#exceptions/unprocessable'
 import { audit } from '#services/audit'
+import { escapeLike } from '#services/text'
 import { assertPermits, authorize, findScoped } from '#services/access'
 import { columnGetter } from '#controllers/resource_controller'
 import { forbidden } from '#exceptions/unprocessable'
@@ -23,6 +24,12 @@ export default class SubnetsController extends ResourceController {
   protected filters = { site_id: 'site_id', version: 'version' }
 
   protected preloads = ['vlan']
+
+  /** Recherche aussi par initiales / nom du site auquel appartient le sous-réseau. */
+  protected extraSearch(sub: any, q: string) {
+    const like = `%${escapeLike(q)}%`
+    sub.orWhereIn('site_id', (s: any) => s.from('sites').select('id').whereILike('initials', like).orWhereILike('name', like))
+  }
 
   protected decorate(q: any) {
     q.withCount('ipAddresses', (c: any) => c.as('used'))

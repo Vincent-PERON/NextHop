@@ -7,6 +7,7 @@ import FormModal, { type Field } from '@/components/FormModal.vue'
 import UsageBar from '@/components/UsageBar.vue'
 import { percentUsed, fmtTotal } from '@/composables/subnetMath'
 import { toast } from '@/composables/useUi'
+import { siteLabel } from '@/composables/useIp'
 import { vlanField, vlanLabel } from '@/composables/vlanField'
 
 const props = defineProps<{ siteId?: number | string }>()
@@ -87,7 +88,7 @@ const rows = computed<Row[]>(() => {
 })
 
 const fields = computed<Field[]>(() => [
-  ...(props.siteId ? [] : [{ key: 'site_id', label: 'Site', type: 'select', required: true, optionsFrom: { resource: 'sites', label: (r: any) => r.name } } as Field]),
+  ...(props.siteId ? [] : [{ key: 'site_id', label: 'Site', type: 'select', required: true, optionsFrom: { resource: 'sites', label: siteLabel } } as Field]),
   { key: 'cidr', label: 'Sous-réseau (CIDR)', required: true, help: 'Ex. 10.20.0.0/24 ou 2001:db8::/64. Ne doit chevaucher aucun sous-réseau existant (tous sites confondus).', maxlength: 60 },
   { key: 'name', label: 'Nom', maxlength: 100 },
   { key: 'description', label: 'Description', maxlength: 200, wide: true },
@@ -114,7 +115,7 @@ defineExpose({ reload: load, openCreate: () => (adding.value = true) })
       </div>
       <select v-if="!siteId" v-model="siteFilter" class="input w-auto" aria-label="Site">
         <option value="">Tous les sites</option>
-        <option v-for="s in sites" :key="s.id" :value="s.id">{{ s.name }}</option>
+        <option v-for="s in sites" :key="s.id" :value="s.id">{{ siteLabel(s) }}</option>
       </select>
     </div>
     <div class="overflow-x-auto">
@@ -130,7 +131,7 @@ defineExpose({ reload: load, openCreate: () => (adding.value = true) })
                   <component :is="collapsed.has(r.key) ? ChevronRight : ChevronDown" :size="14" class="text-slate-400" />
                   <FolderTree v-if="r.kind === 'group'" :size="14" class="text-amber-500" />
                   <MapPin v-else :size="14" class="text-amber-500" />
-                  <RouterLink v-if="r.kind === 'site'" :to="`/sites/${r.row.id}`" class="font-medium text-amber-500 hover:underline" @click.stop>{{ r.row.name }}</RouterLink>
+                  <RouterLink v-if="r.kind === 'site'" :to="`/sites/${r.row.id}`" class="font-medium text-amber-500 hover:underline" @click.stop>{{ siteLabel(r.row) }}</RouterLink>
                   <span v-else class="font-semibold">{{ r.row.name }}</span>
                   <span class="badge bg-slate-200 text-slate-600">{{ r.count }}</span>
                 </span>

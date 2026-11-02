@@ -17,7 +17,7 @@ import MacVendorIcon from '@/components/MacVendorIcon.vue'
 import NoteIcon from '@/components/NoteIcon.vue'
 import { useScan } from '@/composables/useScan'
 import { vlanField, vlanLabel as fmtVlan } from '@/composables/vlanField'
-import { stateLabels, stateClasses, fmtDate } from '@/composables/useIp'
+import { stateLabels, stateClasses, fmtDate, siteLabel } from '@/composables/useIp'
 import { confirmDialog, toast } from '@/composables/useUi'
 import { useAuth } from '@/stores/auth'
 import { customFormFields, customInitial, formatCustomValue, splitCustomPayload, CF_PREFIX, type CustomFieldDef } from '@/composables/customFields'
@@ -123,7 +123,7 @@ async function remove() {
         <nav class="mb-2 flex flex-wrap items-center gap-1.5 text-sm text-slate-500" aria-label="Fil d'Ariane">
           <RouterLink to="/subnets" class="text-slate-600 hover:text-slate-900" aria-label="Sous-réseaux"><House :size="16" /></RouterLink>
           <ChevronsRight :size="14" class="text-slate-400" />
-          <RouterLink :to="`/sites/${subnet.site_id}`" class="hover:text-slate-900">{{ subnet.site.name }}</RouterLink>
+          <RouterLink :to="`/sites/${subnet.site_id}`" class="hover:text-slate-900">{{ siteLabel(subnet.site) }}</RouterLink>
           <ChevronsRight :size="14" class="text-slate-400" /><span class="font-mono text-slate-700">{{ subnet.cidr }}</span>
         </nav>
       </template>

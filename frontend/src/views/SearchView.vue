@@ -7,7 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import ResultTable, { type Column } from '@/components/ResultTable.vue'
 import UsageBar from '@/components/UsageBar.vue'
 import { percentUsed, fmtTotal } from '@/composables/subnetMath'
-import { stateLabels, stateClasses, siteStatusLabels, rackStatusLabels, deviceStatusLabels } from '@/composables/useIp'
+import { stateLabels, stateClasses, siteStatusLabels, rackStatusLabels, deviceStatusLabels, siteLabel } from '@/composables/useIp'
 import { formatCustomValue, type CustomFieldDef } from '@/composables/customFields'
 import { downloadCsv, toCsv, type CsvSection } from '@/composables/csv'
 
@@ -211,7 +211,7 @@ function exportCsv() {
           <template #cell-state="{ row }"><span v-if="row.state" class="badge" :class="stateClasses[row.state]">{{ stateLabels[row.state] ?? row.state }}</span></template>
           <template #cell-vid="{ row }"><span class="font-semibold text-slate-900">{{ row.vid }}</span></template>
           <template #cell-name="{ row }">
-            <RouterLink v-if="k.key === 'sites'" :to="`/sites/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>
+            <RouterLink v-if="k.key === 'sites'" :to="`/sites/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ siteLabel(row) }}</RouterLink>
             <RouterLink v-else-if="k.key === 'racks'" :to="`/racks/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>
             <RouterLink v-else-if="k.key === 'devices' && row.rack_id" :to="`/racks/${row.rack_id}`" class="font-medium text-brand-600 hover:underline">{{ row.name ?? '#' + row.id }}</RouterLink>
             <RouterLink v-else-if="k.key === 'circuits'" to="/pabx-circuits" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>

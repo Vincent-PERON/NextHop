@@ -3,6 +3,7 @@ import { siteStatusLabels } from '@/composables/useIp'
 
 export const siteFields: Field[] = [
   { key: 'name', label: 'Nom', required: true, maxlength: 100 },
+  { key: 'initials', label: 'Initiales', maxlength: 6, help: '6 caractères maximum, facultatif. Affichées devant le nom du site.' },
   { key: 'status', label: 'Statut', type: 'select', required: true, options: Object.entries(siteStatusLabels).map(([value, label]) => ({ value, label })) },
   { key: 'site_group_id', label: 'Groupe de sites', type: 'select', optionsFrom: { resource: 'site-groups', label: (r) => r.name } },
   { key: 'facility', label: 'Installation (datacenter)', maxlength: 100 },

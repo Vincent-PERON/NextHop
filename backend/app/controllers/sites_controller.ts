@@ -8,7 +8,7 @@ export default class SitesController extends ResourceController {
   protected model = Site
   protected entity = 'site'
   protected validator = siteValidator
-  protected searchColumns = ['name', 'facility', 'description', 'physical_address']
+  protected searchColumns = ['name', 'initials', 'facility', 'description', 'physical_address']
   protected filters = { site_group_id: 'site_group_id', status: 'status' }
   protected preloads = ['siteGroup']
 
