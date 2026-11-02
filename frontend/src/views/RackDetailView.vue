@@ -6,6 +6,7 @@ import { api, ApiError } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import RackElevation from '@/components/RackElevation.vue'
 import RackExportModal from '@/components/RackExportModal.vue'
+import RackPhotos from '@/components/RackPhotos.vue'
 import FormModal from '@/components/FormModal.vue'
 import { deviceFields } from '@/composables/deviceFields'
 import { rackStatusLabels, deviceStatusLabels } from '@/composables/useIp'
@@ -164,6 +165,8 @@ const saved = () => { addDevice.value = null; toast('Enregistré.'); load() }
           </dl>
           <p v-if="rack.comments" class="mt-2 text-slate-600">{{ rack.comments }}</p>
         </div>
+
+        <RackPhotos :rack-id="rack.id" />
 
         <div class="card p-4">
           <h3 class="mb-2 font-semibold">Affichage des équipements</h3>

@@ -62,6 +62,8 @@ function buildFaceGroup(data: any, face: 'front' | 'rear', displayMode: RackExpo
   }
   for (const d of shadow) {
     s += `<rect x="${RACK_LABEL + 1}" y="${y(d.position, d.u_height) + 1}" width="${RACK_W - 2}" height="${d.u_height * RACK_H - 1}" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="4 3" opacity="0.9" />`
+    const simg = images[`${d.id}:${face}`]
+    if (simg) s += `<image href="${simg}" x="${RACK_LABEL + 1}" y="${y(d.position, d.u_height) + 1}" width="${RACK_W - 2}" height="${d.u_height * RACK_H - 1}" preserveAspectRatio="xMidYMid slice" />`
   }
   for (const d of mine) {
     const by = y(d.position, d.u_height)
@@ -88,7 +90,7 @@ async function buildExportSvg(data: any, opts: RackExportOptions): Promise<{ svg
   const images: Record<string, string> = {}
   if (opts.displayMode !== 'label') {
     for (const face of faces) {
-      for (const d of onFaceDevices(data, face).filter((d: any) => d.face === face)) {
+      for (const d of onFaceDevices(data, face)) { // y compris les silhouettes pleine profondeur : on y affiche l'image de cette face
         if (!d[`${face}_image`]) continue
         const key = `${d.id}:${face}`
         if (key in images) continue

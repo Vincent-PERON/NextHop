@@ -6,14 +6,14 @@ import { api, ApiError, listAll } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import UsageBar from '@/components/UsageBar.vue'
 import FormModal, { type Field } from '@/components/FormModal.vue'
-import { rackStatusLabels } from '@/composables/useIp'
+import { rackStatusLabels, siteLabel } from '@/composables/useIp'
 import { confirmDialog, toast } from '@/composables/useUi'
 import { useAuth } from '@/stores/auth'
 
 const status = Object.entries(rackStatusLabels).map(([value, label]) => ({ value, label }))
 const fields: Field[] = [
   { key: 'name', label: 'Nom', required: true, maxlength: 100 },
-  { key: 'site_id', label: 'Site', type: 'select', required: true, optionsFrom: { resource: 'sites', label: (r) => r.name } },
+  { key: 'site_id', label: 'Site', type: 'select', required: true, optionsFrom: { resource: 'sites', label: siteLabel } },
   { key: 'status', label: 'Statut', type: 'select', required: true, options: status },
   { key: 'role_id', label: 'Rôle', type: 'select', optionsFrom: { resource: 'rack-roles', label: (r) => r.name } },
   { key: 'facility_id', label: 'ID installation', maxlength: 50 },
@@ -154,7 +154,7 @@ async function remove(row: any) {
       </div>
       <select v-model="siteSelect" class="input w-auto" aria-label="Site">
         <option :value="undefined">Site : tous</option>
-        <option v-for="s in sortedSites" :key="s.id" :value="s.id">{{ s.name }}</option>
+        <option v-for="s in sortedSites" :key="s.id" :value="s.id">{{ siteLabel(s) }}</option>
       </select>
       <select v-model="statusFilter" class="input w-auto" aria-label="Statut">
         <option :value="undefined">Statut : tous</option>
@@ -178,8 +178,8 @@ async function remove(row: any) {
                 <button type="button" class="inline-flex items-center gap-1.5 text-left" :aria-expanded="!collapsed.has(n.key)" @click="toggle(n.key)">
                   <ChevronRight :size="14" class="text-slate-400 transition-transform" :class="collapsed.has(n.key) ? '' : 'rotate-90'" />
                   <FolderTree v-if="n.type === 'group'" :size="14" class="text-amber-500" />
-                  <MapPin v-else :size="14" class="text-brand-500" />
-                  <span class="font-semibold">{{ n.row.name }}</span>
+                  <MapPin v-else :size="14" class="text-amber-500" />
+                  <span class="font-semibold" :class="n.type === 'site' ? 'text-amber-500' : ''">{{ n.type === 'site' ? siteLabel(n.row) : n.row.name }}</span>
                   <span v-if="n.type === 'site'" class="badge bg-slate-100 text-slate-700">{{ n.count }} {{ n.count === 1 ? 'baie' : 'baies' }}</span>
                 </button>
               </td>

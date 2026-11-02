@@ -112,6 +112,17 @@ function onDeviceClick(d: any) {
     <rect v-for="d in shadow" :key="'s' + d.id" :x="LABEL + 1" :y="yOf(d.position, d.u_height) + 1" :width="W - 2" :height="d.u_height * H - 1" class="fill-slate-200 stroke-slate-400" stroke-dasharray="4 3" opacity="0.9">
       <title>{{ d.name ?? d.kind }} (pleine profondeur, face {{ d.face === 'front' ? 'avant' : 'arrière' }})</title>
     </rect>
+    <image
+      v-for="d in shadow.filter(showImage)"
+      :key="'si' + d.id"
+      :href="imgUrl(d)"
+      :x="LABEL + 1"
+      :y="yOf(d.position, d.u_height) + 1"
+      :width="W - 2"
+      :height="d.u_height * H - 1"
+      preserveAspectRatio="xMidYMid slice"
+      class="pointer-events-none"
+    />
 
     <g
       v-for="d in mine"
