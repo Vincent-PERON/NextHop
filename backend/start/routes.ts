@@ -138,6 +138,12 @@ router
 
         router.resource('racks', RacksController).apiOnly()
         router.get('racks/:id/elevation', [RacksController, 'elevation']).use(requires(['view', 'rack']))
+        router.get('racks/:id/round-photos', [RacksController, 'roundPhotos']).use([requires(['view', 'rack']), requireModule('rack_inspection')])
+        router.get('racks/:id/round-photos/:photoId', [RacksController, 'roundPhoto']).use([requires(['view', 'rack']), requireModule('rack_inspection')])
+        router.get('racks/:id/photos', [RacksController, 'photos']).use(requires(['view', 'rack']))
+        router.post('racks/:id/photos', [RacksController, 'addPhotos']).use(requires(['change', 'rack']))
+        router.get('racks/:id/photos/:photoId', [RacksController, 'photo']).use(requires(['view', 'rack']))
+        router.delete('racks/:id/photos/:photoId', [RacksController, 'removePhoto']).use(requires(['change', 'rack']))
         router.get('racks/:id/reservations', [RacksController, 'reservations']).use(requires(['view', 'rack_reservation']))
         router.post('racks/:id/reservations', [RacksController, 'addReservation']).use(requires(['add', 'rack_reservation']))
         router.delete('rack-reservations/:id', [RacksController, 'removeReservation']).use(requires(['delete', 'rack_reservation']))
