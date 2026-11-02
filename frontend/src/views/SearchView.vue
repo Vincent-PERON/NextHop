@@ -97,7 +97,7 @@ const columns: Record<string, Column[]> = {
   ],
   devices: [
     { key: 'name', label: 'Équipement' },
-    { key: 'device_type', label: 'Type' },
+    { key: 'kind', label: 'Type' },
     { key: 'role', label: 'Rôle' },
     { key: 'site_name', label: 'Site' },
     { key: 'rack_name', label: 'Baie' },

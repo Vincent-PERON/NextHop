@@ -185,8 +185,8 @@ const saved = () => { addDevice.value = null; toast('Enregistré.'); load() }
           <table class="w-full">
             <tbody class="divide-y divide-slate-100">
               <tr v-for="d in data.devices" :key="d.id" class="cursor-pointer hover:bg-slate-50" tabindex="0" role="link" @click="pickDevice(d.id)" @keydown.enter="pickDevice(d.id)">
-                <td class="td"><span class="mr-2 inline-block h-3 w-3 rounded-sm" :style="{ background: '#' + d.role_color }" />{{ d.name ?? d.model }}</td>
-                <td class="td text-slate-500">{{ d.manufacturer }} {{ d.model }}</td>
+                <td class="td"><span class="mr-2 inline-block h-3 w-3 rounded-sm" :style="{ background: '#' + d.role_color }" />{{ d.name ?? d.kind }}</td>
+                <td class="td text-slate-500">{{ [d.manufacturer, d.kind].filter(Boolean).join(' · ') }}</td>
                 <td class="td">{{ d.position !== null ? `U${d.position} · ${d.u_height}U · ${d.face === 'rear' ? 'arrière' : 'avant'}` : '0U' }}</td>
                 <td class="td text-slate-500">{{ deviceStatusLabels[d.status] }}</td>
               </tr>

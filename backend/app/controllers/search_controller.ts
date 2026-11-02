@@ -187,7 +187,7 @@ export default class SearchController {
         .where((w: any) =>
           w.whereILike('name', like).orWhereILike('serial', like).orWhereILike('asset_tag', like).orWhereILike('management_ip', like).orWhereILike('description', like)
         )
-        .preload('deviceType')
+        .preload('kind')
         .preload('role')
         .preload('site')
         .preload('rack')
@@ -199,7 +199,7 @@ export default class SearchController {
       status: d.status,
       management_ip: d.managementIp,
       serial: d.serial,
-      device_type: d.deviceType?.model ?? null,
+      kind: d.kind?.name ?? null,
       role: d.role?.name ?? null,
       site_id: d.siteId,
       site_name: d.site?.name ?? null,

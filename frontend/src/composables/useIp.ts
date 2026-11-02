@@ -12,7 +12,7 @@ export const rackStatusLabels: Record<string, string> = {
   active: 'Actif', planned: 'Planifié', reserved: 'Réservé', available: 'Disponible', deprecated: 'Obsolète',
 }
 export const deviceStatusLabels: Record<string, string> = {
-  active: 'Actif', planned: 'Planifié', staged: 'Préparé', failed: 'En panne', inventory: 'Inventaire', decommissioning: 'Démantèlement', offline: 'Hors ligne',
+  active: 'Actif', planned: 'Planifié', staged: 'En préparation', preproduction: 'Préproduction', lab: 'Test / lab', inventory: 'En stock / spare', failed: 'En panne', decommissioning: 'Démantèlement', offline: 'Hors service',
 }
 export const barColor = (p: number) => (p >= 90 ? 'bg-red-500' : p >= 70 ? 'bg-amber-500' : 'bg-green-500')
 export const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString('fr-FR') : '—')

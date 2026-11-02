@@ -10,9 +10,8 @@ import Subnet from '#models/subnet'
 import IpAddress from '#models/ip_address'
 import CustomField from '#models/custom_field'
 import Rack from '#models/rack'
-import Manufacturer from '#models/manufacturer'
 import DeviceRole from '#models/device_role'
-import DeviceType from '#models/device_type'
+import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
@@ -42,17 +41,16 @@ test.group('rbac', (group) => {
   const mkDevice = async () => {
     const site = await mkSite()
     const rack = await Rack.create({ name: `R${uniq()}`, siteId: site.id, uHeight: 20 })
-    const manufacturer = await Manufacturer.create({ name: `M${uniq()}`, slug: `m-${uniq()}` })
     const role = await DeviceRole.create({ name: `Ro${uniq()}`, slug: `ro-${uniq()}`, color: '2196f3' })
-    const type = await DeviceType.create({ manufacturerId: manufacturer.id, model: `T${uniq()}`, slug: `t-${uniq()}`, uHeight: 1, isFullDepth: false })
-    return Device.create({ name: `D${uniq()}`, deviceTypeId: type.id, roleId: role.id, siteId: site.id, rackId: rack.id, position: 1, face: 'front', status: 'active' })
+    const type = await EquipmentKind.create({ name: `T${uniq()}`, slug: `t-${uniq()}`, category: 'Test' })
+    return Device.create({ name: `D${uniq()}`, kindId: type.id, uHeight: 1, isFullDepth: false, roleId: role.id, siteId: site.id, rackId: rack.id, position: 1, face: 'front', status: 'active' })
   }
 
   // Lecture seule par défaut : ces routes GET restent ouvertes à un utilisateur sans aucune autorisation
   const READ_ONLY_BY_DEFAULT = new Set([
     '/api/sites', '/api/sites/:id', '/api/site-groups', '/api/site-groups/:id', '/api/subnets', '/api/subnets/:id',
     '/api/ip-addresses', '/api/ip-addresses/:id', '/api/vlans', '/api/vlans/:id', '/api/racks', '/api/racks/:id',
-    '/api/rack-roles', '/api/rack-roles/:id', '/api/device-roles', '/api/device-roles/:id', '/api/device-types', '/api/device-types/:id',
+    '/api/rack-roles', '/api/rack-roles/:id', '/api/device-roles', '/api/device-roles/:id', '/api/equipment-kinds', '/api/equipment-kinds/:id', '/api/device-types', '/api/device-types/:id',
     '/api/manufacturers', '/api/manufacturers/:id', '/api/custom-fields/definitions', '/api/racks/:id/elevation', '/api/racks/:id/reservations',
     '/api/devices', '/api/devices/:id', '/api/devices/:id/changelog', '/api/devices/:id/image/:face',
     '/api/pabx-circuits', '/api/pabx-circuits/:id', '/api/fiber-circuits', '/api/fiber-circuits/:id',

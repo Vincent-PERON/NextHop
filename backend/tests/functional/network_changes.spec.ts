@@ -5,9 +5,8 @@ import User from '#models/user'
 import Group from '#models/group'
 import ObjectPermission from '#models/object_permission'
 import Site from '#models/site'
-import Manufacturer from '#models/manufacturer'
 import DeviceRole from '#models/device_role'
-import DeviceType from '#models/device_type'
+import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 import ModuleSetting from '#models/module_setting'
 import NetworkChange from '#models/network_change'
@@ -50,10 +49,9 @@ test.group('exploitation — registre des modifications réseau', (group) => {
   }
   const mkSite = () => Site.create({ name: `S${uniq()}`, slug: `s-${uniq()}`, status: 'active' })
   const mkDevice = async (siteId: number, name = `FW-${uniq()}`) => {
-    const m = await Manufacturer.create({ name: `M${uniq()}`, slug: `m-${uniq()}` })
     const role = await DeviceRole.create({ name: `Ro${uniq()}`, slug: `ro-${uniq()}`, color: '2196f3' })
-    const type = await DeviceType.create({ manufacturerId: m.id, model: `T${uniq()}`, slug: `t-${uniq()}`, uHeight: 1, isFullDepth: false })
-    return Device.create({ name, deviceTypeId: type.id, roleId: role.id, siteId, status: 'active' })
+    const type = await EquipmentKind.create({ name: `T${uniq()}`, slug: `t-${uniq()}`, category: 'Test' })
+    return Device.create({ name, kindId: type.id, uHeight: 1, isFullDepth: false, roleId: role.id, siteId, status: 'active' })
   }
   const body = (over: Record<string, unknown> = {}) => ({ title: 'Bascule de la route par défaut vers WAN2', type: 'route', rollback_plan: PLAN, ...over })
   const post = (client: any, user: User, payload: object) => client.post('/api/network-changes').json(payload).loginAs(user).withCsrfToken()

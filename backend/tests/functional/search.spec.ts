@@ -119,13 +119,12 @@ test.group('recherche globale', (group) => {
     const { site } = await seed()
     const [rackId] = await db.table('racks').insert({ name: 'R1', site_id: site.id, status: 'active', width: 19, u_height: 42, starting_unit: 1, desc_units: 0, created_at: new Date() })
     void rackId
-    const manuf = await db.table('manufacturers').insert({ name: `m${uniq()}`, slug: `m${uniq()}`, created_at: new Date() })
-    const dt = await db.table('device_types').insert({ manufacturer_id: manuf[0], model: 'X1', slug: `x1${uniq()}`, u_height: 1, is_full_depth: 1, created_at: new Date() })
+    const kind = await db.table('equipment_kinds').insert({ name: `K${uniq()}`, slug: `k${uniq()}`, category: 'Test', created_at: new Date() })
     const role = await db.table('device_roles').insert({ name: `r${uniq()}`, slug: `r${uniq()}`, color: '2196f3', created_at: new Date() })
-    await db.table('devices').insert({ name: 'sw-cache-01', device_type_id: dt[0], role_id: role[0], site_id: site.id, status: 'active', created_at: new Date() })
+    await db.table('devices').insert({ name: 'sw-cache-01', kind_id: kind[0], role_id: role[0], site_id: site.id, status: 'active', created_at: new Date() })
 
     const res = (await search(client, basic, { q: 'sw-cache' })).body()
-    assert.deepEqual(res.devices.map((d: any) => [d.name, d.device_type]), [['sw-cache-01', 'X1']])
+    assert.deepEqual(res.devices.map((d: any) => [d.name, d.kind === null]), [['sw-cache-01', false]])
     assert.include(res.available, 'devices')
   })
 

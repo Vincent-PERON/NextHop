@@ -21,8 +21,8 @@ export default class DevicesController extends ResourceController {
   protected validator = deviceValidator
   protected hasSlug = false
   protected searchColumns = ['name', 'serial', 'asset_tag', 'management_ip', 'description']
-  protected filters = { site_id: 'site_id', rack_id: 'rack_id', role_id: 'role_id', status: 'status', device_type_id: 'device_type_id' }
-  protected preloads = ['deviceType', 'role', 'site', 'rack']
+  protected filters = { site_id: 'site_id', rack_id: 'rack_id', role_id: 'role_id', kind_id: 'kind_id', manufacturer_id: 'manufacturer_id', status: 'status' }
+  protected preloads = ['manufacturer', 'role', 'kind', 'site', 'rack']
 
   async show(ctx: HttpContext) {
     const result: any = await super.show(ctx)
@@ -60,10 +60,10 @@ export default class DevicesController extends ResourceController {
       id: device.id,
       siteId: device.siteId,
       rackId: device.rackId,
-      deviceTypeId: device.deviceTypeId,
       position: payload.position,
       face: payload.face,
-      uHeightOverride: device.uHeightOverride,
+      uHeight: device.uHeight,
+      isFullDepth: device.isFullDepth,
     })
     const before = await this.snapshot(device)
     device.merge({ position: payload.position, face: payload.face })
@@ -123,6 +123,8 @@ export default class DevicesController extends ResourceController {
   }
 
   protected async prepare(payload: Record<string, any>, existing?: Device) {
+    payload.uHeight ??= existing?.uHeight ?? 1
+    payload.isFullDepth ??= existing?.isFullDepth ?? true
     payload.rackId ??= null
     payload.position ??= null
     payload.face ??= null
@@ -134,10 +136,10 @@ export default class DevicesController extends ResourceController {
       id: existing?.id,
       siteId: payload.siteId,
       rackId: payload.rackId,
-      deviceTypeId: payload.deviceTypeId,
       position: payload.position,
       face: payload.face,
-      uHeightOverride: payload.uHeightOverride !== undefined ? payload.uHeightOverride : (existing?.uHeightOverride ?? null),
+      uHeight: payload.uHeight,
+      isFullDepth: payload.isFullDepth,
     })
 
     // La communauté SNMP est en écriture seule : chiffrée au repos, jamais renvoyée.

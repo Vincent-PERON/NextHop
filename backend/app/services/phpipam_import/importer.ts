@@ -4,9 +4,8 @@ import SiteGroup from '#models/site_group'
 import Vlan from '#models/vlan'
 import IpAddress from '#models/ip_address'
 import Device from '#models/device'
-import DeviceType from '#models/device_type'
 import DeviceRole from '#models/device_role'
-import Manufacturer from '#models/manufacturer'
+import EquipmentKind from '#models/equipment_kind'
 import CustomField from '#models/custom_field'
 import { slugify } from '#services/text'
 import { formatIp, parseIp, type ParsedCidr } from '#services/ip'
@@ -62,11 +61,6 @@ async function uniqueName(
   }
 }
 
-async function ensureManufacturer(trx: TransactionClientContract) {
-  const slug = 'import-phpipam'
-  return (await Manufacturer.query({ client: trx }).where('slug', slug).first()) ?? Manufacturer.create({ name: 'Import phpIPAM', slug }, { client: trx })
-}
-
 async function ensureDeviceRole(trx: TransactionClientContract) {
   const slug = 'importe'
   return (
@@ -75,11 +69,12 @@ async function ensureDeviceRole(trx: TransactionClientContract) {
   )
 }
 
-async function ensureDeviceType(manufacturerId: number, trx: TransactionClientContract) {
-  const slug = 'generique'
-  const existing = await DeviceType.query({ client: trx }).where('manufacturer_id', manufacturerId).where('slug', slug).first()
-  if (existing) return existing
-  return DeviceType.create({ manufacturerId, model: 'Générique', slug, uHeight: 1, isFullDepth: true }, { client: trx })
+async function ensureEquipmentKind(trx: TransactionClientContract) {
+  const slug = 'autre'
+  return (
+    (await EquipmentKind.query({ client: trx }).where('slug', slug).first()) ??
+    EquipmentKind.create({ name: 'Autre', slug, category: 'Accessoires', color: '9ca3af' }, { client: trx })
+  )
 }
 
 /**
@@ -289,8 +284,7 @@ export async function runImport(dataset: ImportDataset, options: ImportOptions):
 
     // --- Équipements (optionnel)
     if (options.importDevices && dataset.devices.length) {
-      const manufacturer = await ensureManufacturer(trx)
-      const deviceType = await ensureDeviceType(manufacturer.id, trx)
+      const kind = await ensureEquipmentKind(trx)
       const role = await ensureDeviceRole(trx)
       const deviceDbId = new Map<number, number>()
 
@@ -305,7 +299,7 @@ export async function runImport(dataset: ImportDataset, options: ImportOptions):
         }
         try {
           const row = await Device.create(
-            { name, deviceTypeId: deviceType.id, roleId: role.id, siteId, status: 'active', managementIp, description: d.description },
+            { name, kindId: kind.id, roleId: role.id, siteId, status: 'active', managementIp, description: d.description },
             { client: trx }
           )
           deviceDbId.set(d.sourceDeviceId, row.id)

@@ -50,8 +50,8 @@ export const adminNav: NavSection[] = [
     ] },
     { label: 'Baies', icon: Server, superuser: true, children: [
       { to: '/admin/racks/devices', label: 'Équipements', icon: Cpu, superuser: true },
-      { to: '/admin/racks/device-types', label: "Types d'équipement", icon: Boxes, superuser: true },
       { to: '/admin/racks/manufacturers', label: 'Fabricants', icon: Factory, superuser: true },
+      { to: '/admin/racks/kinds', label: "Types d'équipement", icon: Tags, superuser: true },
       { to: '/admin/racks/roles', label: 'Rôles', icon: Tags, superuser: true },
     ] },
     { label: 'Utilisateurs', icon: Users, superuser: true, children: [

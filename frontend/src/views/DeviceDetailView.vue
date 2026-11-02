@@ -120,7 +120,7 @@ function openLog() {
 
 <template>
   <template v-if="device">
-    <PageHeader :title="deviceName" :subtitle="[device.device_type?.model, device.role?.name].filter(Boolean).join(' · ')">
+    <PageHeader :title="deviceName" :subtitle="[device.kind?.name, device.role?.name].filter(Boolean).join(' · ')">
       <template #breadcrumb>
         <nav class="mb-2 flex flex-wrap items-center gap-1.5 text-sm text-slate-500" aria-label="Fil d'Ariane">
           <RouterLink to="/" class="text-slate-600 hover:text-slate-900" aria-label="Accueil"><House :size="16" /></RouterLink>
@@ -163,12 +163,10 @@ function openLog() {
       />
       <dl v-else class="grid grid-cols-1 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">
         <dt class="text-slate-500">Statut</dt><dd>{{ deviceStatusLabels[device.status] ?? device.status }}</dd>
-        <dt class="text-slate-500">Type d'équipement</dt><dd>{{ device.device_type?.model ?? '—' }}</dd>
         <dt class="text-slate-500">Hauteur</dt>
-        <dd>
-          {{ device.u_height_override ?? device.device_type?.u_height ?? '—' }} U
-          <span v-if="device.u_height_override != null" class="text-slate-400">(propre à cet équipement, type : {{ device.device_type?.u_height }} U)</span>
-        </dd>
+        <dd>{{ device.u_height }} U<span v-if="device.is_full_depth" class="text-slate-400"> · pleine profondeur</span></dd>
+        <dt class="text-slate-500">Type d'équipement</dt><dd>{{ device.kind?.name ?? '—' }}</dd>
+        <dt class="text-slate-500">Fabricant</dt><dd>{{ device.manufacturer?.name ?? '—' }}</dd>
         <dt class="text-slate-500">Rôle</dt><dd>{{ device.role?.name ?? '—' }}</dd>
         <dt class="text-slate-500">Site</dt><dd>{{ device.site?.name ?? '—' }}</dd>
         <dt class="text-slate-500">Baie</dt>

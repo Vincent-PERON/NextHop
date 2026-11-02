@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Search } from 'lucide-vue-next'
+import { ChevronDown, ChevronRight, FolderTree, MapPin, Search } from 'lucide-vue-next'
 import { api, listAll } from '@/api/client'
 import FormModal, { type Field } from '@/components/FormModal.vue'
 import UsageBar from '@/components/UsageBar.vue'
@@ -14,13 +14,15 @@ const emit = defineEmits<{ changed: [] }>()
 
 const subnets = ref<any[]>([])
 const sites = ref<any[]>([])
+const groups = ref<any[]>([])
 const siteFilter = ref<string | number | ''>(props.siteId ?? '')
 const q = ref('')
 const adding = ref(false)
 
 async function load() {
-  const [s, list] = await Promise.all([listAll('sites'), listAll('subnets', { site_id: siteFilter.value || undefined, q: q.value || undefined, sort: 'network_start' })])
+  const [s, g, list] = await Promise.all([listAll('sites'), props.siteId ? Promise.resolve([]) : listAll('site-groups').catch(() => []), listAll('subnets', { site_id: siteFilter.value || undefined, q: q.value || undefined, sort: 'network_start' })])
   sites.value = s
+  groups.value = g
   subnets.value = list
 }
 onMounted(load)
@@ -28,14 +30,61 @@ let timer: ReturnType<typeof setTimeout>
 watch(q, () => { clearTimeout(timer); timer = setTimeout(load, 300) })
 watch(siteFilter, load)
 
-const siteName = (id: number) => sites.value.find((s) => s.id === id)?.name ?? ''
+const bySubnet = (a: any, b: any) =>
+  a.version - b.version || (BigInt(a.network_start) < BigInt(b.network_start) ? -1 : BigInt(a.network_start) > BigInt(b.network_start) ? 1 : 0)
 
-// Plus d'imbrication (les sous-réseaux ne se chevauchent jamais) : liste triée par site, version, adresse
-const rows = computed(() =>
-  [...subnets.value]
-    .sort((a, b) => a.site_id - b.site_id || a.version - b.version || (BigInt(a.network_start) < BigInt(b.network_start) ? -1 : BigInt(a.network_start) > BigInt(b.network_start) ? 1 : 0))
-    .map((s) => ({ s }))
-)
+// Vue d'un site (siteId) : liste simple. Sinon arborescence groupe de sites › site › sous-réseau.
+interface Row { kind: 'group' | 'site' | 'subnet'; key: string; depth: number; count: number; row: any }
+const collapsed = ref<Set<string>>(new Set())
+const filtering = computed(() => !!q.value || !!siteFilter.value)
+function toggle(key: string) {
+  const next = new Set(collapsed.value)
+  if (!next.delete(key)) next.add(key)
+  collapsed.value = next
+}
+
+const rows = computed<Row[]>(() => {
+  const subnetRow = (s: any, depth: number): Row => ({ kind: 'subnet', key: 'n' + s.id, depth, count: 1, row: s })
+  const sorted = [...subnets.value].sort(bySubnet)
+  if (props.siteId) return sorted.map((s) => subnetRow(s, 0))
+
+  const bySite = new Map<number, any[]>()
+  for (const s of sorted) bySite.set(s.site_id, [...(bySite.get(s.site_id) ?? []), s])
+
+  // Chaque nœud renvoie ses lignes et le nombre de sous-réseaux qu'il contient (sous-groupes compris).
+  const siteNode = (site: any, depth: number) => {
+    const list = bySite.get(site.id) ?? []
+    const key = 's' + site.id
+    const out: Row[] = [{ kind: 'site', key, depth, count: list.length, row: site }]
+    if (!collapsed.value.has(key)) out.push(...list.map((s) => subnetRow(s, depth + 1)))
+    return { out: list.length || !filtering.value ? out : [], count: list.length }
+  }
+  const groupNodes = (parentId: number | null, depth: number, seen: Set<number>) => {
+    const out: Row[] = []
+    let count = 0
+    for (const g of groups.value.filter((x) => (x.parent_id ?? null) === parentId).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (seen.has(g.id)) continue
+      const children: Row[] = []
+      let n = 0
+      for (const site of sites.value.filter((x) => x.site_group_id === g.id).sort((a, b) => a.name.localeCompare(b.name))) {
+        const r = siteNode(site, depth + 1)
+        children.push(...r.out)
+        n += r.count
+      }
+      const sub = groupNodes(g.id, depth + 1, new Set(seen).add(g.id))
+      children.push(...sub.out)
+      n += sub.count
+      count += n
+      if (!children.length) continue
+      out.push({ kind: 'group', key: 'g' + g.id, depth, count: n, row: g })
+      if (!collapsed.value.has('g' + g.id)) out.push(...children)
+    }
+    return { out, count }
+  }
+  const tree = groupNodes(null, 0, new Set())
+  const orphans = sites.value.filter((x) => !x.site_group_id).sort((a, b) => a.name.localeCompare(b.name)).flatMap((site) => siteNode(site, 0).out)
+  return [...tree.out, ...orphans]
+})
 
 const fields = computed<Field[]>(() => [
   ...(props.siteId ? [] : [{ key: 'site_id', label: 'Site', type: 'select', required: true, optionsFrom: { resource: 'sites', label: (r: any) => r.name } } as Field]),
@@ -71,21 +120,34 @@ defineExpose({ reload: load, openCreate: () => (adding.value = true) })
     <div class="overflow-x-auto">
       <table class="w-full">
         <thead class="border-b border-slate-200 bg-surface">
-          <tr><th class="th">Sous-réseau</th><th class="th">Nom</th><th v-if="!siteId" class="th">Site</th><th class="th">VLAN</th><th class="th">Description</th><th class="th w-64">Utilisation</th></tr>
+          <tr><th class="th">{{ siteId ? 'Sous-réseau' : 'Groupe › site › sous-réseau' }}</th><th class="th">Nom</th><th class="th">VLAN</th><th class="th">Description</th><th class="th w-64">Utilisation</th></tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr v-for="{ s } in rows" :key="s.id" class="hover:bg-slate-50">
-            <td class="td font-mono">
-              <RouterLink :to="`/subnets/${s.id}`" class="text-brand-600 hover:underline">{{ s.cidr }}</RouterLink>
-              <span v-if="s.is_pool" class="badge ml-2 bg-sky-100 text-sky-800">pool</span>
-            </td>
-            <td class="td">{{ s.name }}</td>
-            <td v-if="!siteId" class="td">{{ siteName(s.site_id) }}</td>
-            <td class="td">{{ vlanLabel(s.vlan) }}</td>
-            <td class="td text-slate-500">{{ s.description }}</td>
-            <td class="td"><UsageBar :percent="percentUsed(s.version, s.mask, s.used)" :label="`${s.used} / ${fmtTotal(s.version, s.mask)}`" /></td>
-          </tr>
-          <tr v-if="!rows.length"><td :colspan="6" class="td py-8 text-center text-slate-400">Aucun sous-réseau.</td></tr>
+          <template v-for="r in rows" :key="r.key">
+            <tr v-if="r.kind !== 'subnet'" class="cursor-pointer select-none hover:bg-slate-100" :class="r.kind === 'group' ? 'bg-slate-100/70' : 'bg-slate-50/60'" @click="toggle(r.key)">
+              <td colspan="5" class="td" :style="{ paddingLeft: 12 + r.depth * 22 + 'px' }">
+                <span class="inline-flex items-center gap-1.5">
+                  <component :is="collapsed.has(r.key) ? ChevronRight : ChevronDown" :size="14" class="text-slate-400" />
+                  <FolderTree v-if="r.kind === 'group'" :size="14" class="text-amber-500" />
+                  <MapPin v-else :size="14" class="text-amber-500" />
+                  <RouterLink v-if="r.kind === 'site'" :to="`/sites/${r.row.id}`" class="font-medium text-amber-500 hover:underline" @click.stop>{{ r.row.name }}</RouterLink>
+                  <span v-else class="font-semibold">{{ r.row.name }}</span>
+                  <span class="badge bg-slate-200 text-slate-600">{{ r.count }}</span>
+                </span>
+              </td>
+            </tr>
+            <tr v-else class="hover:bg-slate-50">
+              <td class="td font-mono" :style="{ paddingLeft: 12 + r.depth * 22 + 'px' }">
+                <RouterLink :to="`/subnets/${r.row.id}`" class="text-brand-600 hover:underline">{{ r.row.cidr }}</RouterLink>
+                <span v-if="r.row.is_pool" class="badge ml-2 bg-sky-100 text-sky-800">pool</span>
+              </td>
+              <td class="td">{{ r.row.name }}</td>
+              <td class="td">{{ vlanLabel(r.row.vlan) }}</td>
+              <td class="td text-slate-500">{{ r.row.description }}</td>
+              <td class="td"><UsageBar :percent="percentUsed(r.row.version, r.row.mask, r.row.used)" :label="`${r.row.used} / ${fmtTotal(r.row.version, r.row.mask)}`" /></td>
+            </tr>
+          </template>
+          <tr v-if="!rows.length"><td :colspan="5" class="td py-8 text-center text-slate-400">Aucun sous-réseau.</td></tr>
         </tbody>
       </table>
     </div>
