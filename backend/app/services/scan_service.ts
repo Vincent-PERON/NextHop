@@ -208,7 +208,7 @@ export async function runScan(scanId: number): Promise<void> {
     } else {
       for (const [ip, mac] of hits) {
         let hostname: string | null = null
-        if (subnet.resolveDns) hostname = (await reverse(ip).catch(() => []))[0]?.toLowerCase() ?? null
+        if (subnet.resolveDns) hostname = (await reverse(ip).catch(() => []))[0] ?? null
         results.push({ ip, mac, hostname, known: known.has(ip) })
       }
     }

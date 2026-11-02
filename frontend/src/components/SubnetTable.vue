@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ChevronDown, ChevronRight, FolderTree, MapPin, Search } from 'lucide-vue-next'
-import { api, listAll } from '@/api/client'
+import { ChevronDown, ChevronRight, FolderTree, MapPin, Pencil, Search, Trash2 } from 'lucide-vue-next'
+import { api, ApiError, listAll } from '@/api/client'
 import FormModal, { type Field } from '@/components/FormModal.vue'
 import UsageBar from '@/components/UsageBar.vue'
 import { percentUsed, fmtTotal } from '@/composables/subnetMath'
-import { toast } from '@/composables/useUi'
+import { confirmDialog, toast } from '@/composables/useUi'
+import { useAuth } from '@/stores/auth'
 import { siteLabel } from '@/composables/useIp'
 import { vlanField, vlanLabel } from '@/composables/vlanField'
 
-const props = defineProps<{ siteId?: number | string }>()
+const props = defineProps<{ siteId?: number | string; manage?: boolean }>()
+const auth = useAuth()
 const emit = defineEmits<{ changed: [] }>()
 
 const subnets = ref<any[]>([])
@@ -97,6 +99,33 @@ const fields = computed<Field[]>(() => [
   { key: 'is_pool', label: 'Pool d\'adresses', type: 'checkbox' },
 ])
 const submit = (payload: Record<string, any>) => api.post('/subnets', { ...payload, site_id: props.siteId ?? payload.site_id })
+const editing = ref<any | null>(null)
+const editFields: Field[] = [
+  { key: 'name', label: 'Nom', maxlength: 100 },
+  { key: 'description', label: 'Description', maxlength: 200, wide: true },
+  { key: 'gateway', label: 'Passerelle (gateway)', maxlength: 45, help: 'Adresse utilisable du sous-réseau, ex. 10.0.0.1' },
+  vlanField,
+  { key: 'is_pool', label: "Pool d'adresses", type: 'checkbox' },
+  { key: 'resolve_dns', label: 'Résolution DNS inverse (scans)', type: 'checkbox' },
+]
+const submitEdit = (payload: Record<string, any>) => api.put(`/subnets/${editing.value.id}`, payload)
+function edited() {
+  editing.value = null
+  toast('Enregistré.')
+  load()
+  emit('changed')
+}
+async function remove(row: any) {
+  if (!(await confirmDialog('Supprimer le sous-réseau', `Supprimer ${row.cidr} et ses ${row.used ?? 0} adresse(s) ?`))) return
+  try {
+    await api.del(`/subnets/${row.id}`)
+    toast('Sous-réseau supprimé.')
+    load()
+    emit('changed')
+  } catch (e) {
+    toast(e instanceof ApiError ? e.message : 'Suppression impossible.', 'error')
+  }
+}
 function saved() {
   adding.value = false
   toast('Sous-réseau créé.')
@@ -121,12 +150,12 @@ defineExpose({ reload: load, openCreate: () => (adding.value = true) })
     <div class="overflow-x-auto">
       <table class="w-full">
         <thead class="border-b border-slate-200 bg-surface">
-          <tr><th class="th">{{ siteId ? 'Sous-réseau' : 'Groupe › site › sous-réseau' }}</th><th class="th">Nom</th><th class="th">VLAN</th><th class="th">Description</th><th class="th w-64">Utilisation</th></tr>
+          <tr><th class="th">{{ siteId ? 'Sous-réseau' : 'Groupe › site › sous-réseau' }}</th><th class="th">Nom</th><th class="th">VLAN</th><th class="th">Description</th><th class="th w-64">Utilisation</th><th v-if="manage" class="th w-28" /></tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <template v-for="r in rows" :key="r.key">
             <tr v-if="r.kind !== 'subnet'" class="cursor-pointer select-none hover:bg-slate-100" :class="r.kind === 'group' ? 'bg-slate-100/70' : 'bg-slate-50/60'" @click="toggle(r.key)">
-              <td colspan="5" class="td" :style="{ paddingLeft: 12 + r.depth * 22 + 'px' }">
+              <td :colspan="manage ? 6 : 5" class="td" :style="{ paddingLeft: 12 + r.depth * 22 + 'px' }">
                 <span class="inline-flex items-center gap-1.5">
                   <component :is="collapsed.has(r.key) ? ChevronRight : ChevronDown" :size="14" class="text-slate-400" />
                   <FolderTree v-if="r.kind === 'group'" :size="14" class="text-amber-500" />
@@ -146,12 +175,17 @@ defineExpose({ reload: load, openCreate: () => (adding.value = true) })
               <td class="td">{{ vlanLabel(r.row.vlan) }}</td>
               <td class="td text-slate-500">{{ r.row.description }}</td>
               <td class="td"><UsageBar :percent="percentUsed(r.row.version, r.row.mask, r.row.used)" :label="`${r.row.used} / ${fmtTotal(r.row.version, r.row.mask)}`" /></td>
+              <td v-if="manage" class="td whitespace-nowrap text-right">
+                <button v-if="auth.can('change', 'subnet')" class="btn-default btn-sm" aria-label="Modifier" title="Modifier" @click="editing = r.row"><Pencil :size="12" /></button>
+                <button v-if="auth.can('delete', 'subnet')" class="btn-danger btn-sm ml-1" aria-label="Supprimer" title="Supprimer" @click="remove(r.row)"><Trash2 :size="12" /></button>
+              </td>
             </tr>
           </template>
-          <tr v-if="!rows.length"><td :colspan="5" class="td py-8 text-center text-slate-400">Aucun sous-réseau.</td></tr>
+          <tr v-if="!rows.length"><td :colspan="manage ? 6 : 5" class="td py-8 text-center text-slate-400">Aucun sous-réseau.</td></tr>
         </tbody>
       </table>
     </div>
   </div>
+  <FormModal v-if="editing" title="Modifier le sous-réseau" :fields="editFields" :initial="editing" :submit="submitEdit" @close="editing = null" @saved="edited" />
   <FormModal v-if="adding" title="Ajouter un sous-réseau" :fields="fields" :initial="{ is_pool: false }" :submit="submit" @close="adding = false" @saved="saved" />
 </template>
