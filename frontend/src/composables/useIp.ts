@@ -8,6 +8,9 @@ export const stateClasses: Record<string, string> = {
 export const siteStatusLabels: Record<string, string> = {
   active: 'Actif', planned: 'Planifié', staging: 'Préparation', decommissioning: 'Démantèlement', retired: 'Retiré',
 }
+/** « Initiales - Nom du site » (initiales facultatives). */
+export const siteLabel = (s: { name?: string; initials?: string | null } | null | undefined): string =>
+  s ? (s.initials ? `${s.initials} - ${s.name}` : (s.name ?? '')) : ''
 export const rackStatusLabels: Record<string, string> = {
   active: 'Actif', planned: 'Planifié', reserved: 'Réservé', available: 'Disponible', deprecated: 'Obsolète',
 }

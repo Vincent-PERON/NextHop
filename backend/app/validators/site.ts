@@ -17,6 +17,7 @@ export const siteValidator = vine.compile(
     .object({
       name: vine.string().trim().minLength(1).maxLength(100),
       slug: vine.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).maxLength(100).optional(),
+      initials: optText(6),
       status: vine.enum(['active', 'planned', 'staging', 'decommissioning', 'retired'] as const),
       site_group_id: optId(),
       facility: optText(100),

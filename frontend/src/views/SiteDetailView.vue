@@ -6,7 +6,7 @@ import { api } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import SubnetTable from '@/components/SubnetTable.vue'
 import UsageBar from '@/components/UsageBar.vue'
-import { siteStatusLabels, rackStatusLabels } from '@/composables/useIp'
+import { siteStatusLabels, rackStatusLabels, siteLabel } from '@/composables/useIp'
 import { useAuth } from '@/stores/auth'
 import { useModules } from '@/stores/modules'
 
@@ -38,7 +38,7 @@ onMounted(load)
 
 <template>
   <template v-if="site">
-    <PageHeader :title="site.name" :subtitle="[site.site_group?.name, site.facility].filter(Boolean).join(' · ')">
+    <PageHeader :title="siteLabel(site)" :subtitle="[site.site_group?.name, site.facility].filter(Boolean).join(' · ')">
       <span class="badge bg-slate-200 text-slate-700">{{ siteStatusLabels[site.status] }}</span>
       <RouterLink v-if="auth.isSuperuser" to="/admin/sites" class="btn-default"><Settings :size="14" /> Gérer dans l'administration</RouterLink>
     </PageHeader>

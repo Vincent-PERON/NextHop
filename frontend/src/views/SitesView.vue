@@ -6,7 +6,7 @@ import { api, ApiError, listAll } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import FormModal from '@/components/FormModal.vue'
 import { siteFields, groupFields } from '@/composables/siteFields'
-import { siteStatusLabels } from '@/composables/useIp'
+import { siteStatusLabels, siteLabel } from '@/composables/useIp'
 import { confirmDialog, toast } from '@/composables/useUi'
 import { useAuth } from '@/stores/auth'
 import { useModules } from '@/stores/modules'
@@ -93,7 +93,7 @@ async function remove(n: Node) {
             <span class="inline-flex items-center gap-1.5">
               <FolderTree v-if="n.type === 'group'" :size="14" class="text-amber-500" />
               <MapPin v-else :size="14" class="text-brand-500" />
-              <RouterLink v-if="n.type === 'site'" :to="`/sites/${n.row.id}`" class="font-medium text-brand-600 hover:underline">{{ n.row.name }}</RouterLink>
+              <RouterLink v-if="n.type === 'site'" :to="`/sites/${n.row.id}`" class="font-medium text-brand-600 hover:underline">{{ siteLabel(n.row) }}</RouterLink>
               <span v-else class="font-semibold">{{ n.row.name }}</span>
             </span>
           </td>

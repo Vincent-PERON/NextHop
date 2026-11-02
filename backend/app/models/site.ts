@@ -9,6 +9,7 @@ export default class Site extends BaseModel {
   @column({ isPrimary: true }) declare id: number
   @column() declare name: string
   @column() declare slug: string
+  @column() declare initials: string | null
   @column() declare status: 'active' | 'planned' | 'staging' | 'decommissioning' | 'retired'
   @column() declare siteGroupId: number | null
   @column() declare facility: string | null
