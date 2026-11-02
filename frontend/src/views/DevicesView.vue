@@ -10,8 +10,9 @@ const status = deviceStatusOptions
 const fields = deviceFields
 const columns = [
   { key: 'name', label: 'Nom', render: (r: any) => r.name ?? `#${r.id}` },
+  { key: 'kind', label: 'Type', render: (r: any) => r.kind?.name ?? '' },
   { key: 'role', label: 'Rôle', render: (r: any) => r.role?.name ?? '' },
-  { key: 'type', label: 'Type', render: (r: any) => r.device_type?.model ?? '' },
+  { key: 'manufacturer', label: 'Fabricant', render: (r: any) => r.manufacturer?.name ?? '' },
   { key: 'site', label: 'Site', render: (r: any) => r.site?.name ?? '' },
   { key: 'rack', label: 'Baie' },
   { key: 'status', label: 'Statut', render: (r: any) => deviceStatusLabels[r.status] ?? r.status },
@@ -27,8 +28,8 @@ const columns = [
     noun="un équipement"
     :columns="columns"
     :fields="fields"
-    :defaults="{ status: 'active' }"
-    :filters="[{ param: 'site_id', label: 'Site', resource: 'sites' }, { param: 'role_id', label: 'Rôle', resource: 'device-roles' }, { param: 'status', label: 'Statut', options: status }]"
+    :defaults="{ status: 'active', u_height: 1, is_full_depth: true }"
+    :filters="[{ param: 'site_id', label: 'Site', resource: 'sites' }, { param: 'kind_id', label: 'Type', resource: 'equipment-kinds', optionLabel: (r: any) => `${r.category} › ${r.name}` }, { param: 'manufacturer_id', label: 'Fabricant', resource: 'manufacturers' }, { param: 'role_id', label: 'Rôle', resource: 'device-roles', optionLabel: (r: any) => (r.category ? `${r.category} › ${r.name}` : r.name) }, { param: 'status', label: 'Statut', options: status }]"
     :initial-q="String(route.query.q ?? '')"
     :key="String(route.query.q ?? '')"
     edit-route-base="/devices"

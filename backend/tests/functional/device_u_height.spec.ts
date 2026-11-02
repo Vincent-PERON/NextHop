@@ -5,14 +5,13 @@ import Group from '#models/group'
 import ObjectPermission from '#models/object_permission'
 import Site from '#models/site'
 import Rack from '#models/rack'
-import Manufacturer from '#models/manufacturer'
 import DeviceRole from '#models/device_role'
-import DeviceType from '#models/device_type'
+import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
 
-test.group('hauteur (U) propre à un équipement (remplace celle du type)', (group) => {
+test.group('hauteur (U) d’un équipement : placement, élévation, occupation de la baie', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
   group.each.timeout(30_000)
 
@@ -29,24 +28,23 @@ test.group('hauteur (U) propre à un équipement (remplace celle du type)', (gro
   async function mkSetup() {
     const site = await Site.create({ name: `S${uniq()}`, slug: `s-${uniq()}`, status: 'active' })
     const rack = await Rack.create({ name: `R${uniq()}`, siteId: site.id, uHeight: 20 })
-    const manufacturer = await Manufacturer.create({ name: `M${uniq()}`, slug: `m-${uniq()}` })
     const role = await DeviceRole.create({ name: `Ro${uniq()}`, slug: `ro-${uniq()}`, color: '2196f3' })
-    // Type déclaré 1U : l'équipement, lui, occupe réellement 4U (ex. monté avec des rails).
-    const type = await DeviceType.create({ manufacturerId: manufacturer.id, model: `T${uniq()}`, slug: `t-${uniq()}`, uHeight: 1, isFullDepth: false })
+    // Un équipement 4U (ex. monté avec des rails) ; les autres sont 1U.
+    const type = await EquipmentKind.create({ name: `T${uniq()}`, slug: `t-${uniq()}`, category: 'Test' })
     return { site, rack, type, role }
   }
 
-  test('la surcharge élargit le placement réellement occupé : un autre équipement ne peut pas s’intercaler', async ({ client }) => {
+  test('la hauteur de l’équipement détermine le placement occupé : un autre équipement ne peut pas s’intercaler', async ({ client }) => {
     const user = await mkUser()
     await grant(user, await mkPerm({ types: ['device', 'rack'], actions: ['add', 'change'] }))
     const { site, rack, type, role } = await mkSetup()
 
-    const big = await Device.create({ name: 'Gros', deviceTypeId: type.id, roleId: role.id, siteId: site.id, rackId: rack.id, position: 5, face: 'front', status: 'active', uHeightOverride: 4 })
+    const big = await Device.create({ name: 'Gros', kindId: type.id, uHeight: 4, isFullDepth: false, roleId: role.id, siteId: site.id, rackId: rack.id, position: 5, face: 'front', status: 'active' })
 
-    // U6 à U8 sont couverts par la surcharge (5..8), donc un autre équipement 1U à U7 doit être refusé.
+    // U6 à U8 sont couverts par l’équipement de 4U (5..8), donc un autre équipement 1U à U7 doit être refusé.
     const conflict = await client
       .post('/api/devices')
-      .json({ device_type_id: type.id, role_id: role.id, site_id: site.id, rack_id: rack.id, position: 7, face: 'front', status: 'active' })
+      .json({ kind_id: type.id, u_height: 1, is_full_depth: false, role_id: role.id, site_id: site.id, rack_id: rack.id, position: 7, face: 'front', status: 'active' })
       .loginAs(user)
       .withCsrfToken()
     conflict.assertStatus(422)
@@ -54,17 +52,17 @@ test.group('hauteur (U) propre à un équipement (remplace celle du type)', (gro
     // U9, juste après, reste libre.
     const ok = await client
       .post('/api/devices')
-      .json({ device_type_id: type.id, role_id: role.id, site_id: site.id, rack_id: rack.id, position: 9, face: 'front', status: 'active' })
+      .json({ kind_id: type.id, u_height: 1, is_full_depth: false, role_id: role.id, site_id: site.id, rack_id: rack.id, position: 9, face: 'front', status: 'active' })
       .loginAs(user)
       .withCsrfToken()
     ok.assertStatus(201)
     void big
   })
 
-  test('l’élévation et l’occupation de la baie reflètent la hauteur propre à l’équipement, pas celle du type', async ({ client, assert }) => {
+  test('l’élévation et l’occupation de la baie reflètent la hauteur de chaque équipement', async ({ client, assert }) => {
     const user = await mkUser() // baie et équipement sont en lecture seule par défaut
     const { site, rack, type, role } = await mkSetup()
-    await Device.create({ name: 'Gros', deviceTypeId: type.id, roleId: role.id, siteId: site.id, rackId: rack.id, position: 5, face: 'front', status: 'active', uHeightOverride: 4 })
+    await Device.create({ name: 'Gros', kindId: type.id, uHeight: 4, isFullDepth: false, roleId: role.id, siteId: site.id, rackId: rack.id, position: 5, face: 'front', status: 'active' })
 
     const elevation = (await client.get(`/api/racks/${rack.id}/elevation`).loginAs(user)).body()
     assert.equal(elevation.devices[0].u_height, 4)

@@ -7,9 +7,8 @@ import User from '#models/user'
 import Group from '#models/group'
 import ObjectPermission from '#models/object_permission'
 import Site from '#models/site'
-import Manufacturer from '#models/manufacturer'
 import DeviceRole from '#models/device_role'
-import DeviceType from '#models/device_type'
+import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 import DeviceConfigSource from '#models/device_config_source'
 import ModuleSetting from '#models/module_setting'
@@ -44,10 +43,9 @@ test.group('exploitation — sources de configuration (collecte)', (group) => {
   const mkUser = (isSuperuser = false) => User.create({ email: `u${uniq()}@exemple.fr`, password: PASSWORD, isSuperuser })
   async function mkDevice() {
     const site = await Site.create({ name: `S${uniq()}`, slug: `s-${uniq()}`, status: 'active' })
-    const m = await Manufacturer.create({ name: `M${uniq()}`, slug: `m-${uniq()}` })
     const role = await DeviceRole.create({ name: `R${uniq()}`, slug: `r-${uniq()}`, color: '2196f3' })
-    const type = await DeviceType.create({ manufacturerId: m.id, model: `T${uniq()}`, slug: `t-${uniq()}`, uHeight: 1, isFullDepth: false })
-    return Device.create({ name: 'SW-CORE-01', deviceTypeId: type.id, roleId: role.id, siteId: site.id, status: 'active' })
+    const type = await EquipmentKind.create({ name: `T${uniq()}`, slug: `t-${uniq()}`, category: 'Test' })
+    return Device.create({ name: 'SW-CORE-01', kindId: type.id, uHeight: 1, isFullDepth: false, roleId: role.id, siteId: site.id, status: 'active' })
   }
   const body = (deviceId: number, over: Record<string, unknown> = {}) => ({
     device_id: deviceId, driver: 'cisco_ios', host: '10.0.0.5', port: 22, username: 'nexthop-ro', auth_type: 'password', secret: SECRET, ...over,

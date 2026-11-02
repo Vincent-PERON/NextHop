@@ -4,9 +4,8 @@ import encryption from '@adonisjs/core/services/encryption'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import Site from '#models/site'
-import Manufacturer from '#models/manufacturer'
 import DeviceRole from '#models/device_role'
-import DeviceType from '#models/device_type'
+import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 import DeviceConfigSource from '#models/device_config_source'
 import ModuleSetting from '#models/module_setting'
@@ -49,10 +48,9 @@ test.group('collecte automatique des configurations', (group) => {
 
   async function mkSource(over: Record<string, unknown> = {}) {
     const site = await Site.create({ name: `S${uniq()}`, slug: `s-${uniq()}`, status: 'active' })
-    const m = await Manufacturer.create({ name: `M${uniq()}`, slug: `m-${uniq()}` })
     const role = await DeviceRole.create({ name: `R${uniq()}`, slug: `r-${uniq()}`, color: '2196f3' })
-    const type = await DeviceType.create({ manufacturerId: m.id, model: `T${uniq()}`, slug: `t-${uniq()}`, uHeight: 1, isFullDepth: false })
-    const device = await Device.create({ name: 'SW-CORE-01', deviceTypeId: type.id, roleId: role.id, siteId: site.id, status: 'active' })
+    const type = await EquipmentKind.create({ name: `T${uniq()}`, slug: `t-${uniq()}`, category: 'Test' })
+    const device = await Device.create({ name: 'SW-CORE-01', kindId: type.id, uHeight: 1, isFullDepth: false, roleId: role.id, siteId: site.id, status: 'active' })
     const source = await DeviceConfigSource.create({
       deviceId: device.id, driver: 'cisco_ios', host: '10.0.0.5', port: 22, username: 'nexthop-ro', authType: 'password',
       secretEnc: encryption.encrypt(SECRET), hostFingerprint: FP, intervalMinutes: 60, lastStatus: 'never', ...over,

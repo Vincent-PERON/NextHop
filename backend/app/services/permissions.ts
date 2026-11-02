@@ -59,10 +59,10 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
   { key: 'rack_role', label: 'Rôle de baie', group: 'Baies', baseline: true, constraintFields: ['id'] },
   // équipements : consultation (fiche, photos) en lecture seule par défaut comme le reste ; gestion complète
   // (ajout/modification/suppression) depuis la vue élévation d'une baie, à accorder explicitement
-  { key: 'device', label: 'Équipement', group: 'Baies', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id', 'rack_id', 'role_id', 'status', 'device_type_id'] },
-  { key: 'device_type', label: "Type d'équipement", group: 'Baies', baseline: true, constraintFields: ['id', 'manufacturer_id'] },
+  { key: 'device', label: 'Équipement', group: 'Baies', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id', 'rack_id', 'role_id', 'kind_id', 'manufacturer_id', 'status'] },
   { key: 'manufacturer', label: 'Fabricant', group: 'Baies', baseline: true, constraintFields: ['id'] },
   { key: 'device_role', label: "Rôle d'équipement", group: 'Baies', baseline: true, constraintFields: ['id'] },
+  { key: 'equipment_kind', label: "Type d'équipement (classe)", group: 'Baies', baseline: true, constraintFields: ['id'] },
 
   // Les plannings (rack_inspection_schedule) et les destinataires du compte-rendu (rack_inspection_report_setting)
   // ne figurent volontairement pas ici : réglages d'administration pure, réservés aux super-utilisateurs (comme SMTP).

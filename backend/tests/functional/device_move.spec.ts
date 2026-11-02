@@ -5,9 +5,8 @@ import Group from '#models/group'
 import ObjectPermission from '#models/object_permission'
 import Site from '#models/site'
 import Rack from '#models/rack'
-import Manufacturer from '#models/manufacturer'
 import DeviceRole from '#models/device_role'
-import DeviceType from '#models/device_type'
+import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 import AuditLog from '#models/audit_log'
 
@@ -30,12 +29,11 @@ test.group('device move (glisser-déposer dans la vue élévation)', (group) => 
   async function mkRackWithDevice(position: number) {
     const site = await Site.create({ name: `S${uniq()}`, slug: `s-${uniq()}`, status: 'active' })
     const rack = await Rack.create({ name: `R${uniq()}`, siteId: site.id, uHeight: 20 })
-    const manufacturer = await Manufacturer.create({ name: `M${uniq()}`, slug: `m-${uniq()}` })
     const role = await DeviceRole.create({ name: `Ro${uniq()}`, slug: `ro-${uniq()}`, color: '2196f3' })
-    const type = await DeviceType.create({ manufacturerId: manufacturer.id, model: `T${uniq()}`, slug: `t-${uniq()}`, uHeight: 2, isFullDepth: false })
+    const type = await EquipmentKind.create({ name: `T${uniq()}`, slug: `t-${uniq()}`, category: 'Test' })
     const device = await Device.create({
       name: `D${uniq()}`,
-      deviceTypeId: type.id,
+      kindId: type.id, uHeight: 2, isFullDepth: false,
       roleId: role.id,
       siteId: site.id,
       rackId: rack.id,
@@ -73,7 +71,7 @@ test.group('device move (glisser-déposer dans la vue élévation)', (group) => 
     const user = await mkUser()
     await grant(user, await mkPerm({ types: ['device'], actions: ['change'] }))
     const { rack, type, role, site, device } = await mkRackWithDevice(1)
-    const other = await Device.create({ name: 'Autre', deviceTypeId: type.id, roleId: role.id, siteId: site.id, rackId: rack.id, position: 10, face: 'front', status: 'active' })
+    const other = await Device.create({ name: 'Autre', kindId: type.id, uHeight: 2, isFullDepth: false, roleId: role.id, siteId: site.id, rackId: rack.id, position: 10, face: 'front', status: 'active' })
 
     const res = await client.put(`/api/devices/${device.id}/move`).json({ position: 10, face: 'front' }).loginAs(user).withCsrfToken()
     res.assertStatus(422)

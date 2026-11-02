@@ -110,7 +110,7 @@ function onDeviceClick(d: any) {
     </g>
 
     <rect v-for="d in shadow" :key="'s' + d.id" :x="LABEL + 1" :y="yOf(d.position, d.u_height) + 1" :width="W - 2" :height="d.u_height * H - 1" class="fill-slate-200 stroke-slate-400" stroke-dasharray="4 3" opacity="0.9">
-      <title>{{ d.name ?? d.model }} (pleine profondeur, face {{ d.face === 'front' ? 'avant' : 'arrière' }})</title>
+      <title>{{ d.name ?? d.kind }} (pleine profondeur, face {{ d.face === 'front' ? 'avant' : 'arrière' }})</title>
     </rect>
 
     <g
@@ -122,7 +122,7 @@ function onDeviceClick(d: any) {
       @click="onDeviceClick(d)"
     >
       <rect :x="LABEL + 1" :y="yOf(d.position, d.u_height) + 1" :width="W - 2" :height="d.u_height * H - 1" :fill="'#' + d.role_color" class="stroke-slate-900" stroke-opacity="0.5" rx="2">
-        <title>{{ d.name ?? d.model }} — {{ d.manufacturer }} {{ d.model }} ({{ d.u_height }}U)</title>
+        <title>{{ d.name ?? d.kind }} — {{ [d.manufacturer, d.kind].filter(Boolean).join(' · ') }} ({{ d.u_height }}U)</title>
       </rect>
       <image
         v-if="showImage(d)"
@@ -145,7 +145,7 @@ function onDeviceClick(d: any) {
         :stroke="showImage(d) ? 'rgba(15,23,42,0.75)' : 'none'"
         :stroke-width="showImage(d) ? 3 : 0"
         stroke-linejoin="round"
-      >{{ d.name ?? d.model }}</text>
+      >{{ d.name ?? d.kind }}</text>
     </g>
 
     <!-- aperçu du déplacement en cours -->

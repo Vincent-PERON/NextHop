@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
+    "seed:equipment": "node ace db:seed --files database/seeders/equipment_catalog_seeder.ts",
     "admin:reset": "ADMIN_RESET=1 node ace db:seed --files database/seeders/admin_reset_seeder.ts"
   },
   "imports": {

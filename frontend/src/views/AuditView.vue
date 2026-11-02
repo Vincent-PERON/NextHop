@@ -21,7 +21,7 @@ async function load(page = 1) {
 onMounted(() => load())
 watch([entity, action], () => load())
 const actions = ['create', 'update', 'delete', 'scan', 'login', 'logout']
-const entities = ['site', 'site_group', 'subnet', 'ip_address', 'vlan', 'rack', 'rack_reservation', 'device', 'device_type', 'manufacturer', 'device_role', 'rack_role', 'pabx_circuit', 'fiber_circuit', 'user']
+const entities = ['site', 'site_group', 'subnet', 'ip_address', 'vlan', 'rack', 'rack_reservation', 'device', 'manufacturer', 'device_role', 'equipment_kind', 'rack_role', 'pabx_circuit', 'fiber_circuit', 'user']
 const toggle = (id: number) => (open.value.has(id) ? open.value.delete(id) : open.value.add(id))
 </script>
 

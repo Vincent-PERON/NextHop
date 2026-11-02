@@ -10,7 +10,7 @@ export const auditActionLabels: Record<string, string> = {
 const FIELD_LABELS: Record<string, string> = {
   name: 'Nom', description: 'Description', label: 'Libellé', email: 'E-mail', status: 'Statut',
   site_id: 'Site', site_group_id: 'Groupe de sites', rack_id: 'Baie', vlan_id: 'VLAN', subnet_id: 'Sous-réseau',
-  device_id: 'Équipement', role_id: 'Rôle', device_type_id: "Type d'équipement", device_role_id: 'Rôle',
+  device_id: 'Équipement', is_full_depth: 'Pleine profondeur', role_id: 'Rôle', kind_id: "Type d'équipement", device_role_id: 'Rôle',
   manufacturer_id: 'Fabricant', group_id: 'Groupe', user_id: 'Utilisateur',
   is_active: 'Actif', is_superuser: 'Super-utilisateur', enabled: 'Activé', must_change_credentials: 'Changement de mot de passe requis',
   cidr: 'Plage CIDR', address: 'Adresse', ip: 'Adresse IP', mac: 'Adresse MAC', hostname: "Nom d'hôte",

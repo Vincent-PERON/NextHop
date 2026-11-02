@@ -34,12 +34,11 @@ export default class RacksController extends ResourceController {
     if (ids.length) {
       const rows = await db
         .from('devices as d')
-        .join('device_types as t', 't.id', 'd.device_type_id')
         .whereIn('d.rack_id', ids)
         .whereNotNull('d.position')
         .groupBy('d.rack_id')
         .select('d.rack_id')
-        .select(db.raw('sum(coalesce(d.u_height_override, t.u_height)) as used'))
+        .select(db.raw('sum(d.u_height) as used'))
         .count('d.id as devices')
       const map = new Map(rows.map((r: any) => [r.rack_id, r]))
       for (const r of result.data) {
@@ -63,7 +62,8 @@ export default class RacksController extends ResourceController {
     const access = await accessFor(ctx)
     const devices = await Device.query()
       .where('rack_id', rack.id)
-      .preload('deviceType', (q) => q.preload('manufacturer'))
+      .preload('manufacturer')
+      .preload('kind')
       .preload('role')
     // les réservations ne sont renvoyées qu'avec le droit de les consulter
     const reservations = access.can('view', 'rack_reservation') ? await RackReservation.query().where('rack_id', rack.id).preload('user') : []
@@ -79,10 +79,10 @@ export default class RacksController extends ResourceController {
         position: d.position,
         face: d.face,
         status: d.status,
-        u_height: d.uHeightOverride ?? d.deviceType.uHeight,
-        is_full_depth: d.deviceType.isFullDepth,
-        model: d.deviceType.model,
-        manufacturer: d.deviceType.manufacturer?.name ?? null,
+        u_height: d.uHeight,
+        is_full_depth: d.isFullDepth,
+        kind: d.kind?.name ?? null,
+        manufacturer: d.manufacturer?.name ?? null,
         role_name: d.role.name,
         role_color: d.role.color,
         front_image: imageVersion(d.id, 'front'),
@@ -112,10 +112,10 @@ export default class RacksController extends ResourceController {
     const max = rack.startingUnit + rack.uHeight - 1
     const units = [...new Set(payload.units)].sort((a, b) => a - b)
     if (units.some((u) => u < min || u > max)) return unprocessable(`Unités hors rack (${min}-${max}).`)
-    const devices = await Device.query().where('rack_id', rack.id).whereNotNull('position').preload('deviceType')
+    const devices = await Device.query().where('rack_id', rack.id).whereNotNull('position')
     for (const d of devices) {
       const dStart = d.position!
-      const dEnd = dStart + (d.uHeightOverride ?? d.deviceType.uHeight)
+      const dEnd = dStart + d.uHeight
       if (units.some((u) => u < dEnd && dStart < u + 1)) return unprocessable(`Unité déjà occupée par « ${d.name ?? `équipement #${d.id}`} ».`)
     }
     const r = await RackReservation.create({ rackId: rack.id, units, description: payload.description, userId: ctx.auth.user!.id })

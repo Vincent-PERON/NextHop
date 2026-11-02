@@ -7,9 +7,8 @@ import User from '#models/user'
 import Group from '#models/group'
 import ObjectPermission from '#models/object_permission'
 import Site from '#models/site'
-import Manufacturer from '#models/manufacturer'
 import DeviceRole from '#models/device_role'
-import DeviceType from '#models/device_type'
+import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 import DeviceImage from '#models/device_image'
 
@@ -36,10 +35,9 @@ test.group('device images', (group) => {
 
   async function mkDevice() {
     const site = await Site.create({ name: `S${uniq()}`, slug: `s-${uniq()}`, status: 'active' })
-    const manufacturer = await Manufacturer.create({ name: `M${uniq()}`, slug: `m-${uniq()}` })
     const role = await DeviceRole.create({ name: `R${uniq()}`, slug: `r-${uniq()}`, color: '2196f3' })
-    const type = await DeviceType.create({ manufacturerId: manufacturer.id, model: `T${uniq()}`, slug: `t-${uniq()}`, uHeight: 1, isFullDepth: false })
-    return Device.create({ name: `D${uniq()}`, deviceTypeId: type.id, roleId: role.id, siteId: site.id, status: 'active' })
+    const type = await EquipmentKind.create({ name: `T${uniq()}`, slug: `t-${uniq()}`, category: 'Test' })
+    return Device.create({ name: `D${uniq()}`, kindId: type.id, uHeight: 1, isFullDepth: false, roleId: role.id, siteId: site.id, status: 'active' })
   }
 
   const pngPath = () => {

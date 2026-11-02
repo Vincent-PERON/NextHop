@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { optText, optId, id } from '#validators/common'
+import { optText, optId, id, uHeight } from '#validators/common'
 
 export const rackValidator = vine.compile(
   vine
@@ -55,14 +55,16 @@ export const deviceValidator = vine.compile(
   vine
     .object({
       name: vine.string().trim().minLength(1).maxLength(100).nullable().optional(),
-      device_type_id: id(),
+      kind_id: id(),
+      manufacturer_id: optId(),
       role_id: id(),
       site_id: id(),
       rack_id: optId(),
       position: vine.number().min(0.5).max(1100).decimal([0, 1]).nullable().optional(),
       face: vine.enum(['front', 'rear'] as const).nullable().optional(),
-      u_height_override: vine.number().min(0).max(100).decimal([0, 1]).nullable().optional(),
-      status: vine.enum(['active', 'planned', 'staged', 'failed', 'inventory', 'decommissioning', 'offline'] as const),
+      u_height: uHeight().optional(),
+      is_full_depth: vine.boolean().optional(),
+      status: vine.enum(['active', 'planned', 'staged', 'failed', 'inventory', 'decommissioning', 'offline', 'preproduction', 'lab'] as const),
       serial: optText(50),
       asset_tag: optText(50),
       management_ip: vine.string().trim().ipAddress().nullable().optional(),

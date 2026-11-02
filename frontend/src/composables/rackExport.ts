@@ -76,7 +76,7 @@ function buildFaceGroup(data: any, face: 'front' | 'rear', displayMode: RackExpo
     if (showLbl) {
       const fill = showImg ? '#ffffff' : textColorOn(d.role_color)
       const stroke = showImg ? `paint-order="stroke" stroke="rgba(15,23,42,0.75)" stroke-width="3" stroke-linejoin="round"` : ''
-      s += `<text x="${RACK_LABEL + RACK_W / 2}" y="${by + Math.min(d.u_height * RACK_H, RACK_H) / 2 + 5}" text-anchor="middle" font-size="11" font-weight="600" fill="${fill}" ${stroke}>${escapeXml(d.name ?? d.model)}</text>`
+      s += `<text x="${RACK_LABEL + RACK_W / 2}" y="${by + Math.min(d.u_height * RACK_H, RACK_H) / 2 + 5}" text-anchor="middle" font-size="11" font-weight="600" fill="${fill}" ${stroke}>${escapeXml(d.name ?? d.kind)}</text>`
     }
   }
   return { markup: s, width, height }
