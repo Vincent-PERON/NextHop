@@ -70,6 +70,11 @@ services:
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?définir ADMIN_INITIAL_PASSWORD dans .env (12 caractères minimum)}
       SCAN_MAX_HOSTS: ${SCAN_MAX_HOSTS:-1024}
       SCAN_CONCURRENCY: ${SCAN_CONCURRENCY:-32}
+      # Anti-flood des scans (voir deploiment.md, §8) : plafonds de lancement
+      SCAN_MAX_CONCURRENT: ${SCAN_MAX_CONCURRENT:-3}
+      SCAN_USER_MAX_ACTIVE: ${SCAN_USER_MAX_ACTIVE:-1}
+      SCAN_USER_PER_HOUR: ${SCAN_USER_PER_HOUR:-30}
+      SCAN_SUBNET_COOLDOWN: ${SCAN_SUBNET_COOLDOWN:-30}
     # pas de port publié : uniquement joignable par Caddy
     expose: ["3333"]
     networks: [data, edge]
