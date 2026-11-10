@@ -1,12 +1,23 @@
 import { test } from '@japa/runner'
+import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
+import ModuleSetting from '#models/module_setting'
 import User from '#models/user'
 import Site from '#models/site'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
 
 test.group('SDA par site', (group) => {
-  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(async () => {
+    const rollback = await testUtils.db().withGlobalTransaction()
+    // les SDA dépendent du module PABX, désactivé par défaut
+    await db.from('module_settings').where('id', 1).delete()
+    const row = new ModuleSetting()
+    row.id = 1
+    row.pabxCircuitEnabled = true
+    await row.save()
+    return rollback
+  })
   group.each.timeout(30_000)
   const uniq = () => Math.random().toString(36).slice(2)
 

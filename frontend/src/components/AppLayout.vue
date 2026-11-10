@@ -4,15 +4,12 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { ArrowLeft, ChevronDown, ChevronRight, LogOut, Menu, Search, Settings, UserRound, X } from 'lucide-vue-next'
 import { useAuth } from '@/stores/auth'
 import { useModules } from '@/stores/modules'
-import { useUpdates } from '@/stores/updates'
 import ToastHost from '@/components/ToastHost.vue'
 import AppLogo from '@/components/AppLogo.vue'
-import UpdateBanner from '@/components/UpdateBanner.vue'
 import { adminNav, appNav, visibleNav, type NavItem } from '@/navigation'
 
 const auth = useAuth()
 const modules = useModules()
-const updates = useUpdates()
 const router = useRouter()
 const route = useRoute()
 
@@ -51,11 +48,6 @@ const onDocClick = (e: MouseEvent) => {
 }
 onMounted(() => {
   document.addEventListener('click', onDocClick)
-  // Mises à jour : réservé aux super-utilisateurs (le serveur refuse les autres) ; au plus une lecture toutes les 10 minutes
-  if (auth.isSuperuser) {
-    updates.restoreDismissal()
-    updates.refresh()
-  }
 })
 onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 const displayName = computed(() => auth.user?.full_name || auth.user?.email?.split('@')[0] || '')
@@ -93,7 +85,6 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
               :class="{ 'bg-nav-active! font-semibold text-white': isActive(i.to!) }"
             >
               <component :is="i.icon" :size="18" :stroke-width="1.75" class="shrink-0" /> {{ i.label }}
-              <span v-if="i.to === '/admin/updates' && updates.update" class="ml-auto h-2.5 w-2.5 rounded-full" :class="updates.update.security ? 'bg-red-500' : 'bg-brand-400'" aria-label="Mise à jour disponible" role="img" />
             </RouterLink>
 
             <div v-else class="mb-0.5">
@@ -126,7 +117,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
       </nav>
 
       <div class="px-3 pb-5">
-        <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-admin w-full justify-center"><Settings :size="18" /> Administration<span v-if="updates.update" class="h-2 w-2 rounded-full bg-white" aria-label="Mise à jour disponible" role="img" /></RouterLink>
+        <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-admin w-full justify-center"><Settings :size="18" /> Administration</RouterLink>
         <RouterLink v-else-if="isAdmin" to="/" class="btn-secondary w-full justify-center"><ArrowLeft :size="18" /> Retour à l'application</RouterLink>
         <p class="mt-3 text-center text-xs text-slate-500">
           <a href="https://github.com/Vincent-PERON/NextHop" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-700">Code source</a> · AGPL-3.0
@@ -163,7 +154,6 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
       </header>
 
       <main class="min-w-0 px-8 pb-10 pt-5 md:px-20">
-        <UpdateBanner v-if="auth.isSuperuser" />
         <RouterView />
       </main>
     </div>

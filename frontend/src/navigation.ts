@@ -1,4 +1,4 @@
-import { BadgeCheck, Boxes, Building2, GitCommitHorizontal, Radar, Siren, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, PhoneIncoming, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { BadgeCheck, Boxes, Building2, GitCommitHorizontal, Radar, Siren, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, PhoneIncoming, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -70,7 +70,6 @@ export const adminNav: NavSection[] = [
     { label: 'Import/Export', icon: Upload, superuser: true, children: [
       { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
     ] },
-    { to: '/admin/updates', label: 'Mises à jour', icon: CircleArrowUp, superuser: true },
     { to: '/admin/modules', label: 'Modules', icon: BadgeCheck, superuser: true },
   ] },
 ]

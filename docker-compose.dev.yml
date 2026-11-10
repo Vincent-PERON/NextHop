@@ -2,13 +2,12 @@
 # Le code est monté depuis l'hôte : toute modification est visible sans reconstruire (Vite pour l'interface, redémarrage automatique de l'API).
 #
 #   cp -a data/mariadb data-dev/mariadb          # une fois (base arrêtée) : bac à sable à partir de vos données
-#   node dev/sign-dev.mjs                        # signe le manifeste de test (dev/maj.source.json) avec une clé jetable ; à refaire après chaque modification
 #   docker compose -f docker-compose.dev.yml up -d
 #   → http://localhost:5173  (mêmes comptes que votre base ; migrations appliquées au démarrage)
 #   docker compose -f docker-compose.dev.yml logs -f backend web
 #   docker compose -f docker-compose.dev.yml down          # arrêter (data-dev/ est conservé)
 #
-# Distinct de la pile principale (docker-compose.yml) : autre projet Compose, autre base, ports 5173 / 3333 / 3307 / 8088.
+# Distinct de la pile principale (docker-compose.yml) : autre projet Compose, autre base, ports 5173 / 3333 / 3307.
 # Ne pas utiliser en production. Secrets et mots de passe : lus dans .env, comme la pile principale.
 name: nexthop-dev
 
@@ -64,18 +63,7 @@ services:
       DB_PASSWORD: ${MARIADB_PASSWORD}
       DB_DATABASE: ipam
       CORS_ORIGINS: ""
-      # Module de mise à jour : version simulée et manifeste servi par le conteneur « manifest » (dev/manifest/maj.json, signé par dev/sign-dev.mjs).
-      # Modifiez ce fichier pour « publier » une version, puis Administration › Mises à jour › Vérifier maintenant.
-      APP_VERSION: ${DEV_APP_VERSION:-1.0.0}
-      UPDATE_MANIFEST_URL: http://manifest:8080/maj.json
-      UPDATE_ALLOW_LOCAL_MANIFEST: "true"
-      # Le manifeste doit être signé : ce backend de développement fait confiance à la clé jetable créée par dev/sign-dev.mjs.
-      UPDATE_DEV_PUBLIC_KEY_FILE: /dev-trusted/dev-public-key.pem
-      # Mise à jour automatique : dossier d'échange avec l'agent (dev/fake-agent.sh en simule un, sans toucher aux conteneurs)
-      UPDATER_DIR: /updates
     volumes:
-      - ./data-dev/trusted:/dev-trusted:ro
-      - ./data-dev/updates:/updates
       - ./backend:/app
       - backend-node-modules:/app/node_modules
       - ./dev:/dev-scripts:ro
@@ -97,15 +85,6 @@ services:
       - ./dev:/dev-scripts:ro
     ports:
       - "127.0.0.1:5173:5173"
-
-  # Sert dev/manifest/maj.json, généré et signé par « node dev/sign-dev.mjs » depuis dev/maj.source.json (le « fichier de mises à jour » de l'éditeur) sur http://manifest:8080/maj.json
-  manifest:
-    image: caddy:2.10-alpine
-    command: ["caddy", "file-server", "--root", "/srv", "--listen", ":8080"]
-    volumes:
-      - ./dev/manifest:/srv:ro
-    ports:
-      - "127.0.0.1:8088:8080"
 
 volumes:
   backend-node-modules:
