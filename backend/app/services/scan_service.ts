@@ -19,7 +19,7 @@ import { formatIp, usableRange, parseIp } from '#services/ip'
 
 const exec = promisify(execFile)
 
-export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp'
+export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp' | 'ping_snmp'
 
 export interface ScanHit {
   ip: string
@@ -90,8 +90,8 @@ export type SnmpTarget =
 
 const SNMP_LEVELS = { noAuthNoPriv: snmp.SecurityLevel.noAuthNoPriv, authNoPriv: snmp.SecurityLevel.authNoPriv, authPriv: snmp.SecurityLevel.authPriv } as const
 
-export function createSnmpSession(target: SnmpTarget) {
-  const options = { timeout: 3000, retries: 1 }
+export function createSnmpSession(target: SnmpTarget, port = 161) {
+  const options = { port, timeout: 3000, retries: 1 }
   if (target.version !== '3') {
     return snmp.createSession(target.host, target.community, { ...options, version: target.version === '1' ? snmp.Version1 : snmp.Version2c })
   }
@@ -166,27 +166,57 @@ async function reverseName(ip: string): Promise<string | null> {
   }
 }
 
-function snmpArpTable(target: SnmpTarget): Promise<Map<string, string>> {
+const ARP_TABLE_OID = '1.3.6.1.2.1.4.22.1' // ipNetToMediaTable (IP-MIB) : colonnes 2 = MAC, 4 = type (2 = invalide)
+
+function explainSnmpError(err: Error, host: string): UserFacingError {
+  if (/time(d)? ?out/i.test(err.message)) {
+    return new UserFacingError(
+      `Aucune réponse SNMP de ${host} : vérifiez l'IP de gestion, les identifiants SNMP et que cet équipement autorise le serveur NextHop (accès SNMP, règle de pare-feu).`
+    )
+  }
+  return new UserFacingError(`Erreur SNMP (${host}) : ${err.message}`)
+}
+
+/**
+ * Table ARP d'un équipement (pare-feu, cœur de réseau…) : IP → MAC. Les entrées invalides sont ignorées.
+ * Lue avec la table de l'équipement qui porte l'interface VLAN du sous-réseau : il connaît tous les hôtes de ses VLAN,
+ * y compris ceux qui ne sont pas sur le réseau local du serveur NextHop.
+ */
+export function snmpArpTable(target: SnmpTarget, port = 161): Promise<Map<string, string>> {
   return new Promise((resolve, reject) => {
-    const session = createSnmpSession(target)
-    const table = new Map<string, string>()
-    // ipNetToMediaPhysAddress : OID = base.ifIndex.a.b.c.d
+    let session: ReturnType<typeof createSnmpSession>
+    try {
+      session = createSnmpSession(target, port)
+    } catch (e) {
+      reject(new UserFacingError(`Configuration SNMP invalide pour ${target.host} : ${(e as Error).message}`))
+      return
+    }
+    const macs = new Map<string, string>()
+    const invalid = new Set<string>()
+    session.on('error', () => {})
     session.subtree(
-      '1.3.6.1.2.1.4.22.1.2',
+      ARP_TABLE_OID,
       20,
       (varbinds: any[]) => {
         for (const vb of varbinds) {
-          if (snmp.isVarbindError(vb) || !Buffer.isBuffer(vb.value) || vb.value.length !== 6) continue
-          const ip = String(vb.oid).split('.').slice(-4).join('.')
-          table.set(ip, [...vb.value].map((b: number) => b.toString(16).padStart(2, '0')).join(':'))
+          if (snmp.isVarbindError(vb)) continue
+          // OID = base.colonne.ifIndex.a.b.c.d
+          const parts = String(vb.oid).slice(ARP_TABLE_OID.length + 1).split('.')
+          const ip = parts.slice(-4).join('.')
+          if (parts[0] === '2' && Buffer.isBuffer(vb.value) && vb.value.length === 6) {
+            macs.set(ip, [...vb.value].map((b: number) => b.toString(16).padStart(2, '0')).join(':'))
+          } else if (parts[0] === '4' && Number(vb.value) === 2) {
+            invalid.add(ip)
+          }
         }
       },
       (err: Error | null) => {
         session.close()
-        err ? reject(err) : resolve(table)
+        if (err) return reject(explainSnmpError(err, target.host))
+        for (const ip of invalid) macs.delete(ip)
+        resolve(macs)
       }
     )
-    session.on('error', () => {})
   })
 }
 
@@ -244,6 +274,11 @@ export async function planScan(subnet: Subnet, type: ScanType): Promise<{ total:
   if (type !== 'status' && size > BigInt(maxHosts())) {
     throw new UserFacingError(`Sous-réseau trop grand pour un scan (maximum ${maxHosts()} hôtes).`)
   }
+  if (type === 'ping_snmp') {
+    await snmpDevice(subnet)
+    const total = (await pingTargets(subnet, 'ping')).length
+    return { total, estimatedSeconds: Math.max(2, Math.ceil((total / concurrency()) * 1.2) + 1) + 8 }
+  }
   if (type === 'ping' || type === 'status') {
     const total = (await pingTargets(subnet, type)).length
     if (type === 'status' && total === 0) throw new UserFacingError("Aucune adresse enregistrée à tester dans ce sous-réseau.")
@@ -270,6 +305,19 @@ async function collect(scan: Scan, subnet: Subnet, progress: { done: number }): 
       if (await pingHost(ip)) hits.set(ip, null)
       progress.done++
     })
+  } else if (scan.type === 'ping_snmp') {
+    // 1. balayage ping depuis le serveur (routé) : le pare-feu / cœur qui porte le VLAN résout alors la MAC de chaque hôte joint ;
+    // 2. lecture de la table ARP de cet équipement : MAC de chaque hôte, et hôtes qui ne répondent pas au ping mais sont dans la table.
+    const dev = await snmpDevice(subnet)
+    const targets = await pingTargets(subnet, 'ping')
+    await pool(targets, concurrency(), async (a) => {
+      const ip = formatIp(a, 4)
+      if (await pingHost(ip)) hits.set(ip, null)
+      progress.done++
+    })
+    scan.phase = 'resolving'
+    await scan.save()
+    for (const [ip, mac] of await snmpArpTable(dev)) if (inRange(ip)) hits.set(ip, mac)
   } else if (scan.type === 'nmap') {
     for (const [ip, mac] of await nmapSweep(subnet)) if (inRange(ip)) hits.set(ip, mac)
     progress.done = scan.total
@@ -280,7 +328,7 @@ async function collect(scan: Scan, subnet: Subnet, progress: { done: number }): 
     for (const [ip, mac] of table) if (inRange(ip)) hits.set(ip, mac)
     progress.done = table.size
   }
-  if (scan.type === 'ping' || scan.type === 'nmap') {
+  if (scan.type === 'ping' || scan.type === 'nmap' || scan.type === 'ping_snmp') {
     const missing = [...hits].filter(([, mac]) => !mac)
     if (missing.length) {
       const arp = await readArpTable()

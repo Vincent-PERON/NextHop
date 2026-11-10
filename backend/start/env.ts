@@ -21,6 +21,8 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   /** Plafond de requêtes / minute / IP sur la connexion externe (défaut 60). */
   EXTERNAL_LOGIN_RATE: Env.schema.number.optional(),
+  // Plafond global de requêtes par minute et par IP (600 par défaut) ; relevé uniquement pour la suite de tests
+  GLOBAL_RATE_LIMIT: Env.schema.number.optional(),
 
   /** Proxys de confiance (syntaxe proxy-addr : loopback, uniquelocal, CIDR…) : d'eux seuls on accepte X-Forwarded-For. */
   TRUSTED_PROXIES: Env.schema.string.optional(),

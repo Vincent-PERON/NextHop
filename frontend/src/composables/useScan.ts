@@ -2,13 +2,14 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { api, ApiError } from '@/api/client'
 import { toast } from '@/composables/useUi'
 
-export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp'
+export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp' | 'ping_snmp'
 
 export const scanTypeLabels: Record<string, string> = {
   status: "Scan d'état",
   ping: 'Découverte (ping)',
   nmap: 'Découverte (nmap)',
   snmp: 'Découverte (SNMP)',
+  ping_snmp: 'Découverte (ping + ARP SNMP)',
 }
 
 const ACTIVE = ['pending', 'running']

@@ -101,7 +101,7 @@ const editFields: Field[] = [
   vlanField,
   { key: 'is_pool', label: "Pool d'adresses", type: 'checkbox' },
   { key: 'resolve_dns', label: 'Résolution DNS inverse (scans)', type: 'checkbox' },
-  { key: 'scan_device_id', label: 'Équipement de découverte SNMP', type: 'select', optionsFrom: { resource: 'snmp-devices/options', label: (r) => `${r.name} (${r.host})` }, help: "Équipement dont la table ARP sera lue. À créer dans Administration › IPAM › Équipements de découverte SNMP." },
+  { key: 'scan_device_id', label: 'Équipement de découverte SNMP (porteur de l\'interface VLAN)', type: 'select', optionsFrom: { resource: 'snmp-devices/options', label: (r) => `${r.name} (${r.host})` }, help: "Équipement dont la table ARP sera lue. À créer dans Administration › IPAM › Équipements de découverte SNMP." },
 ]
 
 async function remove() {

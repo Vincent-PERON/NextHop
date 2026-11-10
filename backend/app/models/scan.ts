@@ -6,7 +6,7 @@ import Subnet from '#models/subnet'
 export default class Scan extends BaseModel {
   @column({ isPrimary: true }) declare id: number
   @column() declare subnetId: number
-  @column() declare type: 'ping' | 'nmap' | 'snmp' | 'status'
+  @column() declare type: 'ping' | 'nmap' | 'snmp' | 'status' | 'ping_snmp'
   @column() declare status: 'pending' | 'running' | 'completed' | 'failed'
   @column() declare total: number
   @column() declare alive: number

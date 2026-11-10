@@ -67,7 +67,7 @@ export const ipValidator = vine.compile(
     .toCamelCase()
 )
 
-export const scanValidator = vine.compile(vine.object({ type: vine.enum(['status', 'ping', 'nmap', 'snmp'] as const), auto_apply: vine.boolean().optional() }))
+export const scanValidator = vine.compile(vine.object({ type: vine.enum(['status', 'ping', 'nmap', 'snmp', 'ping_snmp'] as const), auto_apply: vine.boolean().optional() }))
 
 export const applyScanValidator = vine.compile(
   vine.object({ ips: vine.array(vine.string().ipAddress()).maxLength(5000).optional() })

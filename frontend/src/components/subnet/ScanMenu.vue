@@ -13,9 +13,10 @@ const autoApply = ref(false)
 const root = ref<HTMLElement | null>(null)
 
 const methods: { key: ScanType; label: string; help: string }[] = [
+  { key: 'ping_snmp', label: 'Ping + ARP SNMP (recommandé si le VLAN est routé)', help: "Ping de chaque adresse depuis le serveur, puis lecture de la table ARP de l'équipement de découverte (pare-feu ou cœur qui porte l'interface VLAN) : MAC de tous les hôtes, y compris ceux qui ne répondent pas au ping." },
   { key: 'ping', label: 'Ping (ICMP)', help: 'Envoie un ping à chaque adresse du sous-réseau.' },
   { key: 'nmap', label: 'Nmap', help: 'Balayage nmap -sn (nmap doit être installé sur le serveur).' },
-  { key: 'snmp', label: 'SNMP (table ARP)', help: "Lit la table ARP de l'équipement de découverte défini dans les paramètres du sous-réseau." },
+  { key: 'snmp', label: 'SNMP (table ARP)', help: "Lit seulement la table ARP de l'équipement de découverte (ne voit que les hôtes qu'il a contactés récemment)." },
 ]
 
 function outside(e: MouseEvent) {
