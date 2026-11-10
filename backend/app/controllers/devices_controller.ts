@@ -148,9 +148,43 @@ export default class DevicesController extends ResourceController {
       delete payload.snmpCommunity
       payload.snmpCommunityEnc = community ? encryption.encrypt(community) : null
     }
+    // Clés SNMP v3 : mêmes règles (écriture seule, chiffrées au repos). Absentes = conservées ; vides = effacées.
+    for (const [input, column] of [
+      ['snmpV3AuthKey', 'snmpV3AuthKeyEnc'],
+      ['snmpV3PrivKey', 'snmpV3PrivKeyEnc'],
+    ] as const) {
+      if (input in payload) {
+        const key = payload[input]
+        delete payload[input]
+        payload[column] = key ? encryption.encrypt(key) : null
+      }
+    }
     if (payload.snmpCommunityEnc === undefined && payload.snmpVersion === null) payload.snmpCommunityEnc = null
-    if (payload.snmpVersion && !(payload.snmpCommunityEnc ?? existing?.snmpCommunityEnc)) {
-      return unprocessable('Une communauté SNMP est requise avec une version SNMP.')
+
+    const effective = <T>(key: string, fallback: T | null | undefined) => (key in payload ? payload[key] : fallback) ?? null
+    const version = effective('snmpVersion', existing?.snmpVersion)
+    if (version === '1' || version === '2c') {
+      if (!(payload.snmpCommunityEnc ?? existing?.snmpCommunityEnc)) return unprocessable('Une communauté SNMP est requise avec une version SNMP.')
+    }
+    if (version === '3') {
+      const level = effective('snmpV3Level', existing?.snmpV3Level)
+      if (!effective('snmpV3Username', existing?.snmpV3Username)) return unprocessable("Un nom d'utilisateur SNMP v3 est requis.")
+      if (!level) return unprocessable('Un niveau de sécurité SNMP v3 est requis.')
+      if (level !== 'noAuthNoPriv') {
+        if (!effective('snmpV3AuthProtocol', existing?.snmpV3AuthProtocol)) return unprocessable("Un protocole d'authentification SNMP v3 est requis.")
+        if (!effective('snmpV3AuthKeyEnc', existing?.snmpV3AuthKeyEnc)) return unprocessable("Une clé d'authentification SNMP v3 est requise.")
+      }
+      if (level === 'authPriv') {
+        if (!effective('snmpV3PrivProtocol', existing?.snmpV3PrivProtocol)) return unprocessable('Un protocole de confidentialité SNMP v3 est requis.')
+        if (!effective('snmpV3PrivKeyEnc', existing?.snmpV3PrivKeyEnc)) return unprocessable('Une clé de confidentialité SNMP v3 est requise.')
+      }
+      // Les réglages inutiles pour le niveau choisi sont effacés (pas de clé orpheline chiffrée en base).
+      if (level === 'noAuthNoPriv') Object.assign(payload, { snmpV3AuthProtocol: null, snmpV3AuthKeyEnc: null })
+      if (level !== 'authPriv') Object.assign(payload, { snmpV3PrivProtocol: null, snmpV3PrivKeyEnc: null })
+      payload.snmpCommunityEnc = null
+    } else {
+      // v1 / v2c / aucun : on ne garde rien de la configuration v3.
+      Object.assign(payload, { snmpV3Username: null, snmpV3Level: null, snmpV3AuthProtocol: null, snmpV3AuthKeyEnc: null, snmpV3PrivProtocol: null, snmpV3PrivKeyEnc: null })
     }
     return payload
   }

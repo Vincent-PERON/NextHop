@@ -65,7 +65,7 @@ function submit() {
 }
 
 // ---- colonnes
-const cidrLink = (r: any) => `/subnets/${r.id}`
+const cidrLink = (r: any) => `/network/subnets/${r.id}`
 const columns: Record<string, Column[]> = {
   subnets: [
     { key: 'site_name', label: 'Site' },
@@ -125,7 +125,7 @@ const ipColumns = computed<Column[]>(() => [
 const ipGroup = (r: any) => ({
   key: r.subnet_id,
   label: `${r.site_name ?? '—'} :: ${r.subnet_name ? r.subnet_name + ' ' : ''}(${r.subnet_cidr})`,
-  to: `/subnets/${r.subnet_id}`,
+  to: `/network/subnets/${r.subnet_id}`,
 })
 const titles: Record<Kind, string> = {
   subnets: 'Résultats (liste des sous-réseaux)',
@@ -207,14 +207,14 @@ function exportCsv() {
         >
           <template #cell-cidr="{ row }"><RouterLink :to="cidrLink(row)" class="font-mono font-medium text-brand-600 hover:underline">{{ row.cidr }}</RouterLink></template>
           <template #cell-used="{ row }"><UsageBar class="min-w-40" :percent="percentUsed(row.version, row.mask, row.used)" :label="`${row.used} / ${fmtTotal(row.version, row.mask)}`" /></template>
-          <template #cell-ip="{ row }"><RouterLink :to="`/subnets/${row.subnet_id}?ip=${row.ip}`" class="font-mono font-medium text-brand-600 hover:underline">{{ row.ip }}</RouterLink></template>
+          <template #cell-ip="{ row }"><RouterLink :to="`/network/subnets/${row.subnet_id}?ip=${row.ip}`" class="font-mono font-medium text-brand-600 hover:underline">{{ row.ip }}</RouterLink></template>
           <template #cell-state="{ row }"><span v-if="row.state" class="badge" :class="stateClasses[row.state]">{{ stateLabels[row.state] ?? row.state }}</span></template>
           <template #cell-vid="{ row }"><span class="font-semibold text-slate-900">{{ row.vid }}</span></template>
           <template #cell-name="{ row }">
             <RouterLink v-if="k.key === 'sites'" :to="`/sites/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ siteLabel(row) }}</RouterLink>
             <RouterLink v-else-if="k.key === 'racks'" :to="`/racks/${row.id}`" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>
             <RouterLink v-else-if="k.key === 'devices' && row.rack_id" :to="`/racks/${row.rack_id}`" class="font-medium text-brand-600 hover:underline">{{ row.name ?? '#' + row.id }}</RouterLink>
-            <RouterLink v-else-if="k.key === 'circuits'" to="/pabx-circuits" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>
+            <RouterLink v-else-if="k.key === 'circuits'" to="/toip/pabx-circuits" class="font-medium text-brand-600 hover:underline">{{ row.name }}</RouterLink>
             <template v-else>{{ row.name ?? '—' }}</template>
           </template>
           <template #cell-site_name="{ row }">

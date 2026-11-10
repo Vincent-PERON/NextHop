@@ -8,7 +8,7 @@ import logger from '@adonisjs/core/services/logger'
 import env from '#start/env'
 import Scan from '#models/scan'
 import Subnet from '#models/subnet'
-import Device from '#models/device'
+import SnmpDevice from '#models/snmp_device'
 import IpAddress from '#models/ip_address'
 import { formatIp, usableRange, parseIp } from '#services/ip'
 
@@ -69,13 +69,42 @@ async function nmapSweep(subnet: Subnet): Promise<Map<string, string | null>> {
   return found
 }
 
-function snmpArpTable(host: string, community: string, version: '1' | '2c'): Promise<Map<string, string>> {
+/** Paramètres SNMP de l'équipement de découverte : communauté (v1 / v2c) ou utilisateur USM (v3). */
+export type SnmpTarget =
+  | { host: string; version: '1' | '2c'; community: string }
+  | {
+      host: string
+      version: '3'
+      username: string
+      level: 'noAuthNoPriv' | 'authNoPriv' | 'authPriv'
+      authProtocol: string | null
+      authKey: string | null
+      privProtocol: string | null
+      privKey: string | null
+    }
+
+const SNMP_LEVELS = { noAuthNoPriv: snmp.SecurityLevel.noAuthNoPriv, authNoPriv: snmp.SecurityLevel.authNoPriv, authPriv: snmp.SecurityLevel.authPriv } as const
+
+export function createSnmpSession(target: SnmpTarget) {
+  const options = { timeout: 3000, retries: 1 }
+  if (target.version !== '3') {
+    return snmp.createSession(target.host, target.community, { ...options, version: target.version === '1' ? snmp.Version1 : snmp.Version2c })
+  }
+  const user: Record<string, unknown> = { name: target.username, level: SNMP_LEVELS[target.level] }
+  if (target.level !== 'noAuthNoPriv') {
+    user.authProtocol = (snmp.AuthProtocols as any)[target.authProtocol ?? '']
+    user.authKey = target.authKey
+  }
+  if (target.level === 'authPriv') {
+    user.privProtocol = (snmp.PrivProtocols as any)[target.privProtocol ?? '']
+    user.privKey = target.privKey
+  }
+  return snmp.createV3Session(target.host, user as any, { ...options, version: snmp.Version3 })
+}
+
+function snmpArpTable(target: SnmpTarget): Promise<Map<string, string>> {
   return new Promise((resolve, reject) => {
-    const session = snmp.createSession(host, community, {
-      version: version === '1' ? snmp.Version1 : snmp.Version2c,
-      timeout: 3000,
-      retries: 1,
-    })
+    const session = createSnmpSession(target)
     const table = new Map<string, string>()
     // ipNetToMediaPhysAddress : OID = base.ifIndex.a.b.c.d
     session.subtree(
@@ -105,15 +134,31 @@ function rangeOf(subnet: Subnet) {
   return usableRange({ version: 4, mask: subnet.mask, start: subnet.networkStart, end: subnet.networkEnd })
 }
 
-async function snmpDevice(subnet: Subnet): Promise<{ host: string; community: string; version: '1' | '2c' }> {
+async function snmpDevice(subnet: Subnet): Promise<SnmpTarget> {
   if (!subnet.scanDeviceId) throw new UserFacingError("Aucun équipement de découverte SNMP n'est défini pour ce sous-réseau.")
-  const device = await Device.find(subnet.scanDeviceId)
-  if (!device?.managementIp || !device.snmpVersion || !device.snmpCommunityEnc) {
-    throw new UserFacingError("L'équipement de découverte n'a pas d'IP de gestion ou de configuration SNMP.")
+  const device = await SnmpDevice.find(subnet.scanDeviceId)
+  if (!device) throw new UserFacingError("L'équipement de découverte SNMP de ce sous-réseau n'existe plus.")
+  const decrypt = (v: string | null) => (v ? encryption.decrypt<string>(v) : null)
+  if (device.snmpVersion === '3') {
+    if (!device.snmpV3Username || !device.snmpV3Level) throw new UserFacingError("Configuration SNMP v3 incomplète sur l'équipement de découverte.")
+    const authKey = decrypt(device.snmpV3AuthKeyEnc)
+    const privKey = decrypt(device.snmpV3PrivKeyEnc)
+    if (device.snmpV3Level !== 'noAuthNoPriv' && (!device.snmpV3AuthProtocol || !authKey)) throw new UserFacingError("Clé d'authentification SNMP v3 illisible : ressaisissez-la sur l'équipement.")
+    if (device.snmpV3Level === 'authPriv' && (!device.snmpV3PrivProtocol || !privKey)) throw new UserFacingError("Clé de confidentialité SNMP v3 illisible : ressaisissez-la sur l'équipement.")
+    return {
+      host: device.host,
+      version: '3',
+      username: device.snmpV3Username,
+      level: device.snmpV3Level,
+      authProtocol: device.snmpV3AuthProtocol,
+      authKey,
+      privProtocol: device.snmpV3PrivProtocol,
+      privKey,
+    }
   }
-  const community = encryption.decrypt<string>(device.snmpCommunityEnc)
-  if (!community) throw new UserFacingError("Communauté SNMP illisible : ressaisissez-la sur l'équipement.")
-  return { host: device.managementIp, community, version: device.snmpVersion }
+  const community = decrypt(device.snmpCommunityEnc)
+  if (!community) throw new UserFacingError("Communauté SNMP absente ou illisible : ressaisissez-la sur l'équipement de découverte.")
+  return { host: device.host, community, version: device.snmpVersion }
 }
 
 /** Adresses à sonder par ping : toutes les adresses utilisables (découverte) ou seulement les enregistrées (état). */
@@ -166,7 +211,7 @@ async function collect(scan: Scan, subnet: Subnet, progress: { done: number }): 
     progress.done = scan.total
   } else {
     const dev = await snmpDevice(subnet)
-    const table = await snmpArpTable(dev.host, dev.community, dev.version)
+    const table = await snmpArpTable(dev)
     scan.total = table.size
     for (const [ip, mac] of table) if (inRange(ip)) hits.set(ip, mac)
     progress.done = table.size

@@ -84,6 +84,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
       <nav class="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
         <div v-for="(g, i) in nav" :key="g.title + i">
           <p v-if="g.title" class="mb-2 px-3 text-[11px] font-medium uppercase tracking-[0.1em] text-nav-muted">{{ g.title }}</p>
+          <div :class="g.title ? 'ml-4' : ''">
           <template v-for="i in g.items" :key="i.label">
             <RouterLink
               v-if="!i.children"
@@ -120,6 +121,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
               </div>
             </div>
           </template>
+          </div>
         </div>
       </nav>
 

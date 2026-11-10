@@ -19,7 +19,7 @@ async function doPreview() {
   preview.value = []
   if (!mask.value) return
   try {
-    preview.value = (await api.post(`/subnets/${props.subnet.id}/split`, { mask: mask.value })).subnets
+    preview.value = (await api.post(`/network/subnets/${props.subnet.id}/split`, { mask: mask.value })).subnets
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : 'Erreur.'
   }
@@ -32,9 +32,9 @@ async function doSplit() {
   )
   if (!ok) return
   try {
-    const r = await api.post(`/subnets/${props.subnet.id}/split`, { mask: mask.value, create: true })
+    const r = await api.post(`/network/subnets/${props.subnet.id}/split`, { mask: mask.value, create: true })
     toast(`${r.subnets.length} sous-réseaux créés.`)
-    router.push(`/subnets/${r.ids[0]}`)
+    router.push(`/network/subnets/${r.ids[0]}`)
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : 'Erreur.'
   }

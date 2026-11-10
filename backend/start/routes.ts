@@ -91,6 +91,7 @@ router
 
         // --- Ressources CRUD : le droit (view/add/change/delete + contraintes) est contrôlé dans ResourceController
         router.resource('vlans', '#controllers/vlans_controller').apiOnly()
+        router.resource('sda-numbers', '#controllers/sda_numbers_controller').apiOnly().use('*', requireModule('pabx_circuit'))
         router.resource('pabx-circuits', '#controllers/pabx_circuits_controller').apiOnly().use('*', requireModule('pabx_circuit'))
         router.resource('fiber-circuits', '#controllers/fiber_circuits_controller').apiOnly().use('*', requireModule('fiber_circuit'))
 
@@ -119,6 +120,8 @@ router
         router.delete('network-incidents/:id/actions/:actionId', [NetworkIncidentsController, 'removeAction']).use([requires(['change', 'network_incident']), requireModule('exploitation')])
         router.get('custom-fields/definitions', '#controllers/custom_fields_controller.definitions').use(requires(['view', 'ip_address']))
         router.resource('custom-fields', '#controllers/custom_fields_controller').apiOnly() // super-utilisateurs (type non attribuable)
+        router.get('snmp-devices/options', '#controllers/snmp_devices_controller.options').use(requires(['change', 'subnet']))
+        router.resource('snmp-devices','#controllers/snmp_devices_controller').apiOnly() // super-utilisateurs (type non attribuable)
         router.resource('site-groups', '#controllers/site_groups_controller').apiOnly()
         router.resource('sites', '#controllers/sites_controller').apiOnly()
         router.resource('manufacturers', '#controllers/manufacturers_controller').apiOnly()

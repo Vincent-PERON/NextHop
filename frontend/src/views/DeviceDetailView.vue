@@ -13,6 +13,7 @@ import { useModules } from '@/stores/modules'
 import ChangeStatusBadge from '@/components/ChangeStatusBadge.vue'
 import { changeTypeLabels, effectiveDate, fmtDateTime } from '@/composables/exploitation'
 
+const snmpLevelLabels: Record<string, string> = { noAuthNoPriv: 'sans authentification', authNoPriv: 'authentification seule', authPriv: 'authentification + chiffrement' }
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const auth = useAuth()
@@ -178,7 +179,7 @@ function openLog() {
         <dt class="text-slate-500">N° de série</dt><dd>{{ device.serial ?? '—' }}</dd>
         <dt class="text-slate-500">Étiquette</dt><dd>{{ device.asset_tag ?? '—' }}</dd>
         <dt class="text-slate-500">IP de gestion</dt><dd>{{ device.management_ip ?? '—' }}</dd>
-        <dt class="text-slate-500">SNMP</dt><dd>{{ device.snmp_version ? `v${device.snmp_version} (communauté ${device.has_snmp_community ? 'configurée' : 'non configurée'})` : '—' }}</dd>
+        <dt class="text-slate-500">SNMP</dt><dd>{{ device.snmp_version === '3' ? `v3 · ${device.snmp_v3_username ?? '—'} · ${snmpLevelLabels[device.snmp_v3_level] ?? '—'}${device.snmp_v3_level && device.snmp_v3_level !== 'noAuthNoPriv' ? ` (${String(device.snmp_v3_auth_protocol).toUpperCase()}${device.snmp_v3_level === 'authPriv' ? ' / ' + String(device.snmp_v3_priv_protocol).toUpperCase() : ''})` : ''}` : device.snmp_version ? `v${device.snmp_version} (communauté ${device.has_snmp_community ? 'configurée' : 'non configurée'})` : '—' }}</dd>
         <dt class="text-slate-500">Description</dt><dd>{{ device.description ?? '—' }}</dd>
       </dl>
     </div>

@@ -24,7 +24,7 @@ void props
         </nav>
       </slot>
       <div class="flex flex-wrap items-center gap-2">
-        <h1 class="text-[26px] font-bold leading-tight text-slate-900">{{ title }}</h1>
+        <h1 class="font-bold leading-tight text-slate-900" style="font-size: 22px">{{ title }}</h1>
         <slot name="title-suffix" />
       </div>
       <p v-if="subtitle" class="mt-1.5 text-sm text-slate-600">{{ subtitle }}</p>

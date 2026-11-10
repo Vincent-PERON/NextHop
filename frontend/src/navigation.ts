@@ -1,4 +1,4 @@
-import { BadgeCheck, Boxes, GitCommitHorizontal, Radar, Siren, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { BadgeCheck, Boxes, GitCommitHorizontal, Radar, Siren, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, PhoneIncoming, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -8,12 +8,17 @@ export interface NavItem { label: string; icon: any; to?: string; children?: Nav
 export interface NavSection { title: string; items: NavItem[] }
 
 export const appNav: NavSection[] = [
-  { title: '', items: [
-    { to: '/subnets', label: 'Adresses IP', icon: Network, perms: [['view', 'subnet']] },
-    { to: '/vlans', label: 'Vlans', icon: Waypoints, perms: [['view', 'vlan']] },
+  { title: 'Réseau', items: [
+    { to: '/network/subnets', label: 'Adresses IP', icon: Network, perms: [['view', 'subnet']] },
+    { to: '/network/vlans', label: 'Vlans', icon: Waypoints, perms: [['view', 'vlan']] },
     { to: '/fiber-circuits', label: 'Liaison Fibres', icon: Zap, perms: [['view', 'fiber_circuit']], moduleKey: 'fiber_circuit' },
+  ] },
+  { title: 'Téléphonie', items: [
+    { to: '/toip/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']], moduleKey: 'pabx_circuit' },
+    { to: '/toip/sda', label: 'SDA', icon: PhoneIncoming, perms: [['view', 'sda_number']], moduleKey: 'pabx_circuit' },
+  ] },
+  { title: 'Rack', items: [
     { to: '/racks', label: 'Baies', icon: Server, perms: [['view', 'rack']] },
-    { to: '/pabx-circuits', label: 'Équipements PABX', icon: Phone, perms: [['view', 'pabx_circuit']], moduleKey: 'pabx_circuit' },
     { to: '/ronde', label: 'Ronde des baies', icon: ClipboardCheck, perms: [['view', 'rack_inspection_round']], moduleKey: 'rack_inspection' },
   ] },
   { title: 'Exploitation', items: [
@@ -37,6 +42,7 @@ export const adminNav: NavSection[] = [
       { to: '/admin/sites', label: 'Sites & groupes', icon: MapPin, superuser: true },
       { to: '/admin/subnets', label: 'Sous-réseaux', icon: Network, superuser: true },
       { to: '/admin/vlans', label: 'VLAN', icon: Waypoints, superuser: true },
+      { to: '/admin/snmp-devices', label: 'Équipements de découverte SNMP', icon: Radar, superuser: true },
       { to: '/admin/custom-fields', label: 'Champs personnalisés', icon: ListPlus, superuser: true },
     ] },
     { label: 'Rondes de baies', icon: ClipboardList, superuser: true, children: [

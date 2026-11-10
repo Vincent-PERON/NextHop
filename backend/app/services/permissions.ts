@@ -51,7 +51,9 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
   { key: 'ip_address', label: 'Adresse IP', group: 'IPAM', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'subnet_id', 'state', 'device_id'] },
   { key: 'vlan', label: 'VLAN', group: 'IPAM', baseline: true, constraintFields: ['id', 'vid'] },
   { key: 'custom_field', label: 'Champ personnalisé', group: 'IPAM', constraintFields: ['id'] },
+  { key: 'snmp_device', label: 'Équipement de découverte SNMP', group: 'IPAM', constraintFields: ['id'] },
   { key: 'pabx_circuit', label: 'Équipements PABX', group: 'IPAM', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id'] },
+  { key: 'sda_number', label: 'SDA (numéro de téléphonie)', group: 'IPAM', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id'] },
   { key: 'fiber_circuit', label: 'Circuit fibre', group: 'IPAM', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id'] },
 
   { key: 'rack', label: 'Baie', group: 'Baies', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'site_id', 'status', 'role_id'] },
