@@ -5,21 +5,18 @@ import User from '#models/user'
 import Group from '#models/group'
 import ObjectPermission from '#models/object_permission'
 import ModuleSetting from '#models/module_setting'
-import { setModuleLicenseCheck } from '#services/modules'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
 
 test.group('exploitation — incidents réseau', (group) => {
   group.each.setup(async () => {
     const rollback = await testUtils.db().withGlobalTransaction()
-    setModuleLicenseCheck(async (key) => key === 'exploitation')
     await db.from('module_settings').where('id', 1).delete()
     const row = new ModuleSetting()
     row.id = 1
     row.exploitationEnabled = true
     await row.save()
     return async () => {
-      setModuleLicenseCheck(null)
       await rollback()
     }
   })

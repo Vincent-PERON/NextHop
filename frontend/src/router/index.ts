@@ -34,7 +34,7 @@ const router = createRouter({
         { path: 'vlans', name: 'vlans', component: () => import('@/views/VlansView.vue'), meta: { section: 'IPAM', perms: [['view', 'vlan']] } },
         { path: 'pabx-circuits', name: 'pabx-circuits', component: () => import('@/views/PabxCircuitsView.vue'), meta: { section: 'IPAM', perms: [['view', 'pabx_circuit']], module: 'pabx_circuit' } },
         { path: 'fiber-circuits', name: 'fiber-circuits', component: () => import('@/views/FiberCircuitsView.vue'), meta: { section: 'IPAM', perms: [['view', 'fiber_circuit']], module: 'fiber_circuit' } },
-        // Exploitation (module sous licence dédiée) : registre des modifications réseau et incidents
+        // Exploitation : registre des modifications réseau et incidents
         { path: 'exploitation', redirect: '/exploitation/changes' },
         { path: 'exploitation/changes', name: 'exploitation-changes', component: () => import('@/views/exploitation/ChangesView.vue'), meta: { section: 'Exploitation', perms: [['view', 'network_change']], module: 'exploitation' } },
         { path: 'exploitation/changes/new', name: 'exploitation-change-new', component: () => import('@/views/exploitation/ChangeFormView.vue'), meta: { section: 'Exploitation', perms: [['add', 'network_change']], module: 'exploitation' } },
@@ -55,9 +55,9 @@ const router = createRouter({
         { path: 'admin/vlans', name: 'admin-vlans', component: () => import('@/views/admin/VlansView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/custom-fields', name: 'admin-custom-fields', component: () => import('@/views/admin/CustomFieldsView.vue'), meta: { section: ['Administration', 'IPAM'], superuser: true } },
         { path: 'admin/phpipam-import', name: 'admin-phpipam-import', component: () => import('@/views/admin/PhpIpamImportView.vue'), meta: { section: ['Administration', 'Import/Export'], superuser: true, module: 'phpipam_import' } },
-        { path: 'admin/license', name: 'admin-license', component: () => import('@/views/admin/LicenseView.vue'), meta: { section: 'Administration', superuser: true } },
+        { path: 'admin/modules', name: 'admin-modules', component: () => import('@/views/admin/ModulesView.vue'), meta: { section: 'Administration', superuser: true } },
         { path: 'admin/updates', name: 'admin-updates', component: () => import('@/views/admin/UpdatesView.vue'), meta: { section: ['Administration'], superuser: true } },
-        { path: 'admin/modules', redirect: '/admin/license' },
+        { path: 'admin/license', redirect: '/admin/modules' },
         { path: 'admin/rack-inspection/checklist', name: 'admin-rack-inspection-checklist', component: () => import('@/views/admin/RackInspectionChecklistView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
         { path: 'admin/rack-inspection/schedules', name: 'admin-rack-inspection-schedules', component: () => import('@/views/admin/RackInspectionSchedulesView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
         { path: 'admin/rack-inspection/recipients', name: 'admin-rack-inspection-recipients', component: () => import('@/views/admin/RackInspectionRecipientsView.vue'), meta: { section: ['Administration', 'Rondes de baies'], superuser: true, module: 'rack_inspection' } },
@@ -122,7 +122,7 @@ declare module 'vue-router' {
     /** droits requis : toutes les paires [action, type] */
     perms?: [action: string, type: string][]
     superuser?: boolean
-    /** Page d'un module optionnel (Administration → Licence & Modules) : masquée/refusée si désactivé ou sans licence. */
+    /** Page d'un module optionnel (Administration → Modules) : masquée/refusée si désactivé. */
     module?: ModuleKey
   }
 }

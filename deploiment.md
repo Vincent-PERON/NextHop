@@ -194,8 +194,6 @@ Ouvrez `https://nexthop.exemple.fr` : la page de connexion s'affiche avec un cer
 2. L'application impose immédiatement de **choisir un nouveau mot de passe** (12 caractères minimum) et, si vous avez gardé `admin@domain.com`, **une nouvelle adresse e-mail**. Toute l'API reste bloquée tant que ce changement n'est pas fait.
 3. Vous pouvez ensuite retirer `ADMIN_INITIAL_PASSWORD` de votre historique shell et **le remplacer dans `.env` par une valeur sans importance** : il n'est utilisé qu'à la création du compte (et pour la réinitialisation d'urgence, §10).
 
-**Activer la licence.** Dans **Administration › Licence & Modules**, l'**identifiant de cette installation** (un UUID) s'affiche en haut de la page. Communiquez-le à l'éditeur : il émet un fichier `.lic` lié à cette installation, que vous importez ensuite sur la même page. Une licence liée est refusée par toute autre installation. Sans licence, l'application fonctionne mais les modules optionnels et la connexion LDAP/SSO restent inactifs. Conservez le fichier `.lic` avec vos sauvegardes.
-
 Configuration recommandée, dans **Administration** :
 
 | Où | Pourquoi |
@@ -276,7 +274,6 @@ docker compose up -d
 |---|---|---|
 | **Base de données** (sites, sous-réseaux, IP, utilisateurs, audit…) | critique | `./backup.sh` |
 | **`.env`** (dont **`APP_KEY`**) | critique | copie chiffrée, hors du serveur (gestionnaire de mots de passe, coffre) |
-| Fichier de **licence** `.lic` | important | à conserver avec les sauvegardes (l'éditeur peut aussi le réémettre) |
 | Volume `caddy-data` (certificats) | facultatif | Caddy réémet les certificats ; utile seulement pour éviter les limites Let's Encrypt |
 
 ### 7.2 Sauvegarde
@@ -311,7 +308,6 @@ gzip -dc backups/ipam-AAAAMMJJTHHMMSSZ.sql.gz | \
 docker compose start backend web
 ```
 
-L'identifiant d'installation (et donc la licence) est stocké **dans la base** : restaurer une sauvegarde sur un nouveau serveur conserve la licence valide. Repartir d'une **base vide** génère un nouvel identifiant : la licence doit alors être réémise par l'éditeur.
 
 Vérifiez ensuite la connexion et quelques données. **Faites un essai de restauration sur un serveur de test avant d'en avoir besoin.**
 
@@ -431,7 +427,6 @@ Avant de déclarer l'installation en production, vérifiez chaque point :
 - [ ] Le certificat HTTPS est valide dans le navigateur (`curl -I https://DOMAINE` répond sans erreur) et HSTS est présent.
 - [ ] `docker compose ps` : `db` et `backend` « healthy », `web` « Up » ; seuls 80 et 443 sont publiés (`docker compose ps`, `ss -tlnp`) — **jamais 3306 ni 3333**.
 - [ ] Le compte initial a été remplacé (nouvel e-mail et mot de passe) ; `ADMIN_INITIAL_PASSWORD` du `.env` remplacé par une valeur sans importance ; des comptes nominatifs existent.
-- [ ] La **licence** est importée et affichée « Valide » dans Administration › Licence & Modules.
 - [ ] SMTP testé (e-mail de test) ; LDAP/SSO testé avec « Tester la connexion », avec un compte local super-utilisateur gardé en secours.
 - [ ] Une **sauvegarde** a été faite, copiée **hors du serveur**, et une **restauration** a été essayée sur un serveur de test.
 - [ ] Cron de sauvegarde en place (§7.2), surveillance de `/api/health` et de l'expiration du certificat.
@@ -466,8 +461,6 @@ Le module Exploitation peut lire lui-même la configuration des équipements (Ad
 | Un scan nmap trouve peu d'hôtes | nmap sans privilèges (sondes TCP) | utiliser le scan **ping** ou **SNMP** (§8) |
 | `docker compose pull` : « denied » / « unauthorized » | jeton absent, expiré, ou compte non autorisé sur les paquets | `docker login ghcr.io -u <compte>` avec le jeton `read:packages` ; sinon demander à l'éditeur de vérifier l'accès |
 | `exec format error` au démarrage d'un conteneur | serveur non x86_64 (images amd64 uniquement) | utiliser un serveur amd64 |
-| Licence refusée : « émise pour une autre installation » | licence émise pour un autre identifiant (base recréée, autre serveur) | communiquer à l'éditeur l'identifiant affiché dans Licence & Modules pour obtenir une licence réémise |
-| `backend` : « Module de licence protégé introuvable » | image incomplète ou modifiée | `docker compose pull` puis `docker compose up -d` ; ne pas modifier le contenu des images |
 | Manque d'espace disque | images / journaux / sauvegardes | `docker system df`, `docker image prune -f`, réduire `BACKUP_KEEP` |
 
 ### Mot de passe du super-utilisateur perdu
@@ -534,7 +527,7 @@ Cette section décrit une livraison de bout en bout. Deux rôles :
 
 | Rôle | Qui | Ce qu'il fait |
 |---|---|---|
-| **Éditeur** | vous : publie les images, émet les licences, **installe NextHop chez le client** | §13.1 (publier), puis les phases A, C, D et E du §13.2 |
+| **Éditeur** | vous : publie les images, **installe NextHop chez le client** | §13.1 (publier), puis les phases A, C, D et E du §13.2 |
 | **Client** | l'organisation qui héberge et utilise NextHop | fournit le serveur et les accès (phase B), valide l'installation, puis exploite (phase D) |
 
 Chaque étape du §13.2 porte l'étiquette **[ÉDITEUR]** ou **[CLIENT]**. On ne livre **jamais** le dépôt : uniquement des images Docker tirées d'un registre privé (GitHub Container Registry, `ghcr.io/vincent-peron/`).
@@ -568,17 +561,15 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" -H "Accep
 ```
 
 - N'ajoutez **pas** l'étiquette `org.opencontainers.image.source` aux images : elle lie le paquet au dépôt de code et peut lui faire hériter ses accès.
-- Le bytecode de licence dépend de la version de Node et de l'architecture : ne construisez pas pour une autre architecture sans refaire la vérification. `docker-compose.client.yml` référence `${NEXTHOP_VERSION:-1.0.0}` : la valeur par défaut est mise à jour par `new-release.mjs` ; en publication manuelle, pensez à la changer.
+- `docker-compose.client.yml` référence `${NEXTHOP_VERSION:-1.0.0}` : la valeur par défaut est mise à jour par `new-release.mjs` ; en publication manuelle, pensez à la changer.
 
 ### 13.2 Mise en place chez un client, étape par étape
 
 #### Phase A — Préparer la livraison **[ÉDITEUR, depuis votre poste, avant de vous déplacer]**
 
-1. **Contrat.** Faites signer le contrat de licence (interdiction de rétro-ingénierie, de copie et de redistribution) **avant** toute livraison.
 2. **Compte de registre du client.** Créez un compte GitHub **dédié à ce client** (un par client : c'est ce qui permet de lui retirer l'accès seul). Ajoutez-le en **lecture** sur les deux paquets : github.com › Packages › `nexthop-backend` puis `nexthop-web` › Package settings › Manage access.
-3. **Jeton du client.** Connecté à ce compte, créez un jeton (classic) avec le **seul** scope `read:packages` et une **expiration** (par exemple un an, alignée sur la licence). Gardez compte et jeton dans votre gestionnaire de mots de passe : ils sont à vous tant que vous ne les remettez pas (phase D).
+3. **Jeton du client.** Connecté à ce compte, créez un jeton (classic) avec le **seul** scope `read:packages` et une **expiration** (par exemple un an). Gardez compte et jeton dans votre gestionnaire de mots de passe : ils sont à vous tant que vous ne les remettez pas (phase D).
 4. **Dossier de livraison.** (L'agent de mise à jour facultatif, dossier `updater/`, s'installe à part à la phase D : `updater/install.sh`.) Rassemblez, sur une clé de confiance ou dans un transfert chiffré, **quatre fichiers et rien d'autre** : `docker-compose.client.yml` **renommé** `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`. Aucun secret, aucun `.env` rempli, aucun code source.
-5. **Outil de licence.** Gardez `nexthop-license-tool` (clé privée comprise) sur **votre** poste : il ne va jamais chez le client.
 
 #### Phase B — Prérequis à obtenir du client **[CLIENT, avant l'intervention]**
 
@@ -602,13 +593,9 @@ Envoyez cette liste au client et ne vous déplacez que lorsque tout est prêt :
 5. **HTTPS** : Let's Encrypt par défaut, ou PKI interne (§9.4).
 6. **Démarrer** : `docker compose pull && docker compose up -d`, puis `docker compose ps` : `db` et `backend` « healthy » (§4.3).
 7. **Première connexion** (§5) : l'**administrateur du client** se connecte avec `ADMIN_INITIAL_EMAIL` et `ADMIN_INITIAL_PASSWORD`, et **choisit lui-même** son nouveau mot de passe. L'éditeur ne doit jamais connaître le mot de passe définitif.
-8. **Licence** :
-   - l'administrateur du client ouvre Administration › Licence & Modules et vous lit l'**identifiant d'installation** (UUID) ;
-   - **[ÉDITEUR, sur votre poste]** vous émettez la licence : `node generate-license.mjs --customer "Nom du client" --features modules,ldap_sso --instance <identifiant> --key license-private-key.pem --out client.lic` ;
-   - vous transmettez le `.lic` par un canal sûr, et l'administrateur du client l'**importe** dans la même page. Elle doit s'afficher « Valide ».
-9. **Configuration** (§5) : comptes nominatifs, SMTP (e-mail de test), LDAP/SSO (« Tester la connexion », avec un compte local super-utilisateur gardé en secours).
-10. **Sauvegarde** : lancez `./backup.sh`, copiez la sauvegarde **hors du serveur**, et mettez le cron en place (§7.2). Essayez une restauration sur un serveur de test.
-11. **Recette** : parcourez ensemble la check-list §9.6.
+8. **Configuration** (§5) : comptes nominatifs, SMTP (e-mail de test), LDAP/SSO (« Tester la connexion », avec un compte local super-utilisateur gardé en secours).
+9. **Sauvegarde** : lancez `./backup.sh`, copiez la sauvegarde **hors du serveur**, et mettez le cron en place (§7.2). Essayez une restauration sur un serveur de test.
+10. **Recette** : parcourez ensemble la check-list §9.6.
 
 #### Phase D — Remise et retrait de l'éditeur **[ÉDITEUR remet, CLIENT reçoit]**
 
@@ -616,11 +603,9 @@ Le client devient responsable de l'exploitation. Avant de partir :
 
 1. **[ÉDITEUR → CLIENT]** Remettez à l'administrateur du client, **en main propre ou via son gestionnaire de mots de passe**, jamais par e-mail :
    - le contenu du fichier `.env` — **surtout `APP_KEY`**, sans laquelle les secrets SMTP/LDAP/SSO enregistrés sont perdus. Faites-le copier par l'administrateur du client **directement depuis le serveur** dans son gestionnaire de mots de passe : ces secrets ne passent pas par votre poste ;
-   - le fichier `.lic` ;
    - le compte GitHub du client et son jeton `read:packages` (nécessaires aux mises à jour), avec sa date d'expiration.
 2. **[CLIENT]** Il vérifie qu'il peut se connecter, qu'il a bien reçu ces éléments, et qu'il comprend §6 (mises à jour), §7 (sauvegardes, restauration) et §10 (dépannage).
 3. **[ÉDITEUR]** Retirez votre propre accès : supprimez votre clé et votre compte SSH du serveur (sauf contrat de support prévoyant un accès distant, alors documenté), videz l'historique shell de la session, et `docker logout ghcr.io` si vous ne laissez pas le client faire ses mises à jour.
-4. **[ÉDITEUR]** Conservez de votre côté : le numéro de version installé, la date d'expiration de la licence, l'identifiant d'installation, et la date d'expiration du jeton du client.
 
 #### Phase E — Suivi **[ÉDITEUR et CLIENT]**
 
@@ -628,7 +613,5 @@ Le client devient responsable de l'exploitation. Avant de partir :
 |---|---|---|
 | Nouvelle version | **ÉDITEUR** publie (§13.1) et prévient le client | **CLIENT** (ou l'éditeur sous contrat) met à jour (§6.1) : sauvegarde, `NEXTHOP_VERSION`, `docker compose pull && docker compose up -d` |
 | Alerte de sécurité | **ÉDITEUR** publie une version corrigée | **CLIENT** met à jour sans attendre |
-| Licence bientôt expirée (un an) | **ÉDITEUR** émet la nouvelle licence (même `--instance`) | **CLIENT** l'importe dans Licence & Modules |
 | Jeton du registre bientôt expiré | **ÉDITEUR** en crée un nouveau sur le compte du client | **CLIENT** refait `docker login ghcr.io` |
-| Perte de la base (donc de l'identifiant) | **ÉDITEUR** réémet la licence avec le nouvel identifiant | **CLIENT** l'importe |
 | Fin de contrat ou fuite du jeton | **ÉDITEUR** retire le compte du client des deux paquets (Manage access) | **CLIENT** ne peut plus télécharger de nouvelles images |

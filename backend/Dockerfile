@@ -12,9 +12,7 @@ RUN npm ci
 COPY . .
 RUN node ace build \
     # les tests ne servent pas en production (et dépendent des paquets de développement)
-    && rm -rf build/tests build/bin/test.js \
-    # licence compilée en bytecode V8 (sans source lisible) + suppression des sourcemaps, voir scripts/protect-build.mjs
-    && node scripts/protect-build.mjs
+    && rm -rf build/tests build/bin/test.js
 # dépendances de production uniquement, à côté du code compilé
 RUN cd build && npm ci --omit=dev && npm cache clean --force
 

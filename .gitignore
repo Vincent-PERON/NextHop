@@ -17,8 +17,6 @@ build/
 # Fichier de verrouillage vide à la racine (aucun package.json ici)
 /package-lock.json
 
-# L'outil de génération de licences (clé privée incluse) vit volontairement HORS de ce dépôt,
-# voir ../nexthop-license-tool/ — jamais ici, jamais dans l'image Docker livrée aux clients.
 
 # Certificat/clé d'une PKI interne (docker-compose.yml → service web → volumes, voir Caddyfile) :
 # jamais commités.

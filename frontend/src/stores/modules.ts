@@ -8,11 +8,6 @@ interface ModuleFlags {
   phpipam_import_enabled: boolean
   rack_inspection_enabled: boolean
   exploitation_enabled: boolean
-  licensed: boolean
-  phpipam_import_licensed: boolean
-  ldap_sso_licensed: boolean
-  rack_inspection_licensed: boolean
-  exploitation_licensed: boolean
 }
 
 const DEFAULT_FLAGS: ModuleFlags = {
@@ -21,11 +16,6 @@ const DEFAULT_FLAGS: ModuleFlags = {
   phpipam_import_enabled: false,
   rack_inspection_enabled: false,
   exploitation_enabled: false,
-  licensed: false,
-  phpipam_import_licensed: false,
-  ldap_sso_licensed: false,
-  rack_inspection_licensed: false,
-  exploitation_licensed: false,
 }
 
 const CACHE_KEY = 'nexthop-modules-cache'
@@ -46,30 +36,21 @@ function writeCache(flags: ModuleFlags) {
   }
 }
 
-/** Modules optionnels (Administration → Licence & Modules) : masqués dans la navigation quand désactivés ou sans licence. */
+/** Modules optionnels (Administration → Modules) : masqués dans la navigation quand désactivés. */
 export const useModules = defineStore('modules', {
   state: () => ({ flags: { ...DEFAULT_FLAGS }, ready: false }),
   getters: {
-    licensed: (s) => s.flags.licensed,
-    // L'import phpIPAM peut être licencié seul (vente à l'acte) ou via la licence « modules » générale.
-    phpipamImportLicensed: (s) => s.flags.phpipam_import_licensed,
-    ldapSsoLicensed: (s) => s.flags.ldap_sso_licensed,
-    // La ronde des baies est une licence dédiée, indépendante de « modules » (métier différent du PABX/Fibre).
-    rackInspectionLicensed: (s) => s.flags.rack_inspection_licensed,
-    // L'exploitation (registre des modifications réseau) a elle aussi sa licence dédiée.
-    exploitationLicensed: (s) => s.flags.exploitation_licensed,
-    // Effectif = réglage enregistré ET licence valide : c'est ce qui conditionne la navigation.
-    pabxEnabled: (s) => s.flags.pabx_circuit_enabled && s.flags.licensed,
-    fiberEnabled: (s) => s.flags.fiber_circuit_enabled && s.flags.licensed,
-    phpipamImportEnabled: (s) => s.flags.phpipam_import_enabled && s.flags.phpipam_import_licensed,
-    rackInspectionEnabled: (s) => s.flags.rack_inspection_enabled && s.flags.rack_inspection_licensed,
-    exploitationEnabled: (s) => s.flags.exploitation_enabled && s.flags.exploitation_licensed,
+    pabxEnabled: (s) => s.flags.pabx_circuit_enabled,
+    fiberEnabled: (s) => s.flags.fiber_circuit_enabled,
+    phpipamImportEnabled: (s) => s.flags.phpipam_import_enabled,
+    rackInspectionEnabled: (s) => s.flags.rack_inspection_enabled,
+    exploitationEnabled: (s) => s.flags.exploitation_enabled,
     enabledModules: (s): Record<ModuleKey, boolean> => ({
-      pabx_circuit: s.flags.pabx_circuit_enabled && s.flags.licensed,
-      fiber_circuit: s.flags.fiber_circuit_enabled && s.flags.licensed,
-      phpipam_import: s.flags.phpipam_import_enabled && s.flags.phpipam_import_licensed,
-      rack_inspection: s.flags.rack_inspection_enabled && s.flags.rack_inspection_licensed,
-      exploitation: s.flags.exploitation_enabled && s.flags.exploitation_licensed,
+      pabx_circuit: s.flags.pabx_circuit_enabled,
+      fiber_circuit: s.flags.fiber_circuit_enabled,
+      phpipam_import: s.flags.phpipam_import_enabled,
+      rack_inspection: s.flags.rack_inspection_enabled,
+      exploitation: s.flags.exploitation_enabled,
     }),
   },
   actions: {

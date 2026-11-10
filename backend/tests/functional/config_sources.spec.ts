@@ -12,7 +12,6 @@ import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 import DeviceConfigSource from '#models/device_config_source'
 import ModuleSetting from '#models/module_setting'
-import { setModuleLicenseCheck } from '#services/modules'
 import { setConfigTransports } from '#services/config_audit/collector'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
@@ -23,7 +22,6 @@ const CISCO = ['hostname CORE-1', 'interface Vlan120', ' ip address 10.10.120.1 
 test.group('exploitation — sources de configuration (collecte)', (group) => {
   group.each.setup(async () => {
     const rollback = await testUtils.db().withGlobalTransaction()
-    setModuleLicenseCheck(async (key) => key === 'exploitation')
     await db.from('module_settings').where('id', 1).delete()
     const row = new ModuleSetting()
     row.id = 1
@@ -33,7 +31,6 @@ test.group('exploitation — sources de configuration (collecte)', (group) => {
     setConfigTransports({ resolve: async (h) => (h === 'hostile' ? Promise.reject(new Error('non résolu')) : '10.0.0.5'), probeSsh: async () => FP, probeTls: async () => FP, runSsh: async () => CISCO })
     return async () => {
       setConfigTransports(null)
-      setModuleLicenseCheck(null)
       await rollback()
     }
   })

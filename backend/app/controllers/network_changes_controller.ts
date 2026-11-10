@@ -22,7 +22,7 @@ const LIST_COLUMNS = [
 ]
 
 /**
- * Registre des modifications réseau (module Exploitation, licence `exploitation`). Déclaratif : l'utilisateur consigne ce qu'il a
+ * Registre des modifications réseau (module Exploitation). Déclaratif : l'utilisateur consigne ce qu'il a
  * fait. Droits : consulter / ajouter / modifier (avec contraintes) ; suppression réservée aux super-utilisateurs ; un changement
  * annulé ou annulé par retour arrière est figé. Les champs de configuration sont refusés s'ils contiennent un secret.
  */

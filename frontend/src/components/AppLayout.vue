@@ -19,7 +19,7 @@ const route = useRoute()
 const isAdmin = computed(() => route.path.startsWith('/admin'))
 
 // Menus filtrés selon les droits : on ne montre que ce que le serveur laissera ouvrir
-const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser, enabledModules: modules.enabledModules, ldapSsoLicensed: modules.ldapSsoLicensed, modulesLicensed: modules.licensed }))
+const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser, enabledModules: modules.enabledModules }))
 const nav = computed(() => visibleNav(isAdmin.value ? adminNav : appNav, gate.value))
 const adminEntry = computed(() => (gate.value.isSuperuser ? '/admin' : null))
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))

@@ -14,7 +14,6 @@ import { oidcComplete, oidcStart, type FlowState, type OidcProvider, type OidcTy
 import { consumeTicket, createTicket, resolveExternalUser } from '#services/external_login'
 import { presentUser } from '#services/auth_presenter'
 import { audit } from '#services/audit'
-import { hasFeature } from '#services/license'
 
 const FLOW_COOKIE = 'ipam_sso'
 const FLOW_COOKIE_PATH = '/api/auth/sso'
@@ -33,7 +32,6 @@ const userLimiter = limiter.use({ requests: 5, duration: '15 mins', blockDuratio
 const isOidc = (t: string): t is OidcType => t === 'microsoft' || t === 'google'
 
 async function enabledProvider(type: ProviderType) {
-  if (!(await hasFeature('ldap_sso'))) return null
   const p = await AuthProvider.query().where('type', type).where('enabled', true).first()
   if (!p || !p.secretEnc) return null
   const secret = encryption.decrypt<string>(p.secretEnc)
@@ -54,7 +52,6 @@ async function startSession(ctx: HttpContext, user: User, source: string) {
 export default class ExternalAuthController {
   /** Boutons de la page de connexion : seuls le type et le libellé des fournisseurs actifs sont publics. */
   async providers() {
-    if (!(await hasFeature('ldap_sso'))) return []
     const rows = await AuthProvider.query().where('enabled', true).whereNotNull('secret_enc').orderBy('id')
     return rows.map((r) => ({ type: r.type, label: r.label }))
   }

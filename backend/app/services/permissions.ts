@@ -78,7 +78,7 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     extraActions: [{ key: 'cancel', label: 'Annuler une ronde (elle reste visible, étiquetée « annulée »)' }],
   },
 
-  // Module Exploitation (licence `exploitation`) : registre des modifications réseau et incidents. La consultation n'est PAS
+  // Module Exploitation : registre des modifications réseau et incidents. La consultation n'est PAS
   // accordée d'office : les configurations et analyses d'incident sont sensibles, on les réserve à ceux à qui on les confie.
   // Pas de suppression attribuable : un registre ne s'efface pas (un changement s'annule, il ne disparaît pas) ; seul un
   // super-utilisateur peut supprimer, et l'audit en garde la trace.
