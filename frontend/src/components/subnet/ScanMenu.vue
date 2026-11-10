@@ -3,12 +3,13 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Activity, History, Radar, Settings, X } from 'lucide-vue-next'
 import type { ScanType } from '@/composables/useScan'
 
-const props = defineProps<{ busy: boolean; ipv6: boolean }>()
-const emit = defineEmits<{ start: [type: ScanType]; history: [] }>()
+const props = defineProps<{ busy: boolean; ipv6: boolean; canAdd: boolean }>()
+const emit = defineEmits<{ start: [type: ScanType, autoApply?: boolean]; history: [] }>()
 
 const open = ref(false)
 const choosing = ref(false)
 const method = ref<ScanType>('ping')
+const autoApply = ref(false)
 const root = ref<HTMLElement | null>(null)
 
 const methods: { key: ScanType; label: string; help: string }[] = [
@@ -29,9 +30,8 @@ function pick(t: ScanType) {
 }
 function launchDiscovery() {
   choosing.value = false
-  emit('start', method.value)
+  emit('start', method.value, props.canAdd && autoApply.value)
 }
-void props
 </script>
 
 <template>
@@ -68,7 +68,15 @@ void props
             <input v-model="method" type="radio" name="method" :value="m.key" class="mt-1" />
             <span><span class="block text-sm font-medium">{{ m.label }}</span><span class="block text-xs text-slate-500">{{ m.help }}</span></span>
           </label>
-          <p class="pt-1 text-xs text-slate-400">Les hôtes détectés pourront ensuite être importés comme adresses IP.</p>
+          <label v-if="canAdd" class="flex cursor-pointer items-start gap-3 rounded border p-3 hover:bg-slate-50" :class="autoApply ? 'border-green-500 bg-green-50' : 'border-slate-200'">
+            <input v-model="autoApply" type="checkbox" class="mt-1" />
+            <span>
+              <span class="block text-sm font-medium">Ajouter automatiquement les hôtes détectés</span>
+              <span class="block text-xs text-slate-500">Enregistre à la fin du scan les adresses IP, MAC et noms d'hôte trouvés, et complète les MAC / noms manquants des adresses existantes (une valeur déjà saisie n'est jamais remplacée).</span>
+            </span>
+          </label>
+          <p v-else class="pt-1 text-xs text-slate-400">Les hôtes détectés pourront ensuite être importés comme adresses IP.</p>
+          <p class="pt-1 text-xs text-slate-400">La MAC n'est connue que pour les hôtes du même réseau local que le serveur (ou via SNMP). Le nom provient du DNS inverse.</p>
         </div>
         <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
           <button class="btn-default" @click="choosing = false">Annuler</button>

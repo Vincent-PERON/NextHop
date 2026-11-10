@@ -14,6 +14,7 @@ const hits = computed<any[]>(() => props.scan.results ?? [])
 const isStatus = computed(() => props.scan.type === 'status')
 const active = computed(() => ['pending', 'running'].includes(props.scan.status))
 const newHosts = computed(() => hits.value.filter((h) => !h.known))
+const auto = computed(() => !!props.scan.auto_apply)
 const up = computed(() => hits.value.filter((h) => h.alive))
 const down = computed(() => hits.value.filter((h) => !h.alive))
 
@@ -54,6 +55,10 @@ async function importSelected() {
         <p class="mb-3 text-sm text-slate-600">
           <template v-if="isStatus"><b class="text-green-700">{{ up.length }}</b> répondent, <b :class="down.length ? 'text-red-700' : ''">{{ down.length }}</b> ne répondent pas — en {{ Math.round(elapsed) }} s.</template>
           <template v-else><b>{{ scan.alive }}</b> hôte(s) actif(s), dont <b>{{ newHosts.length }}</b> nouveau(x) — en {{ Math.round(elapsed) }} s.</template>
+        </p>
+
+        <p v-if="auto && !isStatus" class="mb-3 rounded border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">
+          Ajout automatique : <b>{{ scan.imported_count }}</b> adresse(s) ajoutée(s), <b>{{ scan.completed_count }}</b> adresse(s) existante(s) complétée(s) (MAC / nom).
         </p>
 
         <div v-if="!isStatus && newHosts.length" class="mb-2">

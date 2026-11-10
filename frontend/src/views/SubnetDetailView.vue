@@ -135,7 +135,7 @@ const usageAccent = (p: number) =>
           <ChevronsRight :size="14" class="text-slate-400" /><span class="font-mono text-slate-700">{{ subnet.cidr }}</span>
         </nav>
       </template>
-      <ScanMenu v-if="auth.can('scan', 'subnet')" :busy="scan.active.value" :ipv6="subnet.version === 6" @start="scan.start" @history="scan.loadHistory().then(() => (showHistory = true))" />
+      <ScanMenu v-if="auth.can('scan', 'subnet')" :busy="scan.active.value" :ipv6="subnet.version === 6" :can-add="auth.can('add', 'ip_address')" @start="scan.start" @history="scan.loadHistory().then(() => (showHistory = true))" />
       <button v-if="auth.can('view', 'ip_address')" class="btn-default" @click="excel = true"><FileSpreadsheet :size="14" /> Import / Export</button>
       <button v-if="auth.can('change', 'subnet')" class="btn-default" @click="editing = true"><Pencil :size="14" /> Modifier</button>
       <button v-if="auth.can('delete', 'subnet')" class="btn-danger" @click="remove"><Trash2 :size="14" /> Supprimer</button>

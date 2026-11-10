@@ -20,6 +20,11 @@ export default class Scan extends BaseModel {
   declare results: unknown
   @column() declare error: string | null
   @column() declare userId: number | null
+  @column({ consume: (v) => Boolean(v) }) declare autoApply: boolean
+  /** Le demandeur peut aussi modifier les adresses : le scan complète alors leurs MAC / noms d'hôte vides. */
+  @column({ consume: (v) => Boolean(v) }) declare autoFill: boolean
+  @column() declare importedCount: number
+  @column() declare completedCount: number
   @column.dateTime() declare startedAt: DateTime | null
   @column.dateTime() declare finishedAt: DateTime | null
   @belongsTo(() => Subnet) declare subnet: BelongsTo<typeof Subnet>

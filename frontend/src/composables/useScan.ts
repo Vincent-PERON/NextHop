@@ -68,9 +68,9 @@ export function useScan(subnetId: () => number | string, onFinished: () => void)
     receivedAt.value = Date.now()
     if (active.value) startPoll(id)
   }
-  async function start(type: ScanType) {
+  async function start(type: ScanType, autoApply = false) {
     try {
-      const scan = await api.post(`/subnets/${subnetId()}/scans`, { type })
+      const scan = await api.post(`/subnets/${subnetId()}/scans`, autoApply ? { type, auto_apply: true } : { type })
       current.value = { ...scan, elapsed_seconds: 0, processed: 0 }
       receivedAt.value = Date.now()
       startPoll(scan.id)
