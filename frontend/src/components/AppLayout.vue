@@ -135,7 +135,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
     </aside>
 
     <div class="md:pl-[232px]">
-      <header class="flex items-center gap-3 px-4 pt-5 md:px-10">
+      <header class="flex items-center gap-3 px-8 pt-5 md:px-20">
         <button class="btn-default px-2.5 md:hidden" aria-label="Ouvrir le menu" @click="sidebarOpen = true"><Menu :size="18" /></button>
 
         <form v-if="!isAdmin" class="flex w-full max-w-lg gap-2" role="search" @submit.prevent="submitSearch">
@@ -162,7 +162,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
         </div>
       </header>
 
-      <main class="min-w-0 px-4 pb-10 pt-5 md:px-10">
+      <main class="min-w-0 px-8 pb-10 pt-5 md:px-20">
         <UpdateBanner v-if="auth.isSuperuser" />
         <RouterView />
       </main>

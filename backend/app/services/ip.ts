@@ -95,17 +95,6 @@ export const contains = (outer: Pick<ParsedCidr, 'start' | 'end'>, inner: Pick<P
 export const overlaps = (a: Pick<ParsedCidr, 'start' | 'end'>, b: Pick<ParsedCidr, 'start' | 'end'>) =>
   a.start <= b.end && a.end >= b.start
 
-/** Découpe un CIDR en sous-réseaux de longueur newMask (limité à `limit` résultats). */
-export function splitCidr(c: ParsedCidr, newMask: number, limit = 256): ParsedCidr[] {
-  if (newMask <= c.mask || newMask > bits(c.version)) return []
-  const step = 1n << BigInt(bits(c.version) - newMask)
-  const out: ParsedCidr[] = []
-  for (let s = c.start; s <= c.end && out.length < limit; s += step) {
-    out.push({ version: c.version, mask: newMask, start: s, end: s + step - 1n })
-  }
-  return out
-}
-
 export function ipsInRange(first: bigint, last: bigint, max: number): bigint[] {
   const out: bigint[] = []
   for (let a = first; a <= last && out.length < max; a++) out.push(a)

@@ -1,4 +1,4 @@
-import { BadgeCheck, Boxes, GitCommitHorizontal, Radar, Siren, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, PhoneIncoming, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
+import { BadgeCheck, Boxes, Building2, GitCommitHorizontal, Radar, Siren, CircleArrowUp, Calculator, ClipboardCheck, ClipboardList, Fingerprint, KeyRound, SlidersHorizontal, Cpu, Factory, ListPlus, Mail, MapPin, Network, Phone, PhoneIncoming, ScrollText, ShieldCheck, Tags, UserRound, Users, Upload, Waypoints, Server, Zap } from 'lucide-vue-next'
 import type { Requirement } from '@/stores/auth'
 
 
@@ -35,6 +35,7 @@ export const appNav: NavSection[] = [
 export const adminNav: NavSection[] = [
   { title: 'Administration', items: [
     { label: 'Paramètres généraux', icon: SlidersHorizontal, superuser: true, children: [
+      { to: '/admin/company', label: 'Société', icon: Building2, superuser: true },
       { to: '/admin/auth', label: 'Connexion (LDAP / SSO)', icon: KeyRound, superuser: true },
       { to: '/admin/email', label: 'Paramètres e-mails', icon: Mail, superuser: true },
     ] },

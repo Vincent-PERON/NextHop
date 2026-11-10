@@ -2,6 +2,7 @@
 // Reconstruit un SVG autonome (couleurs fixées, pas de classes Tailwind) à partir des mêmes fonctions
 // de géométrie que l'affichage à l'écran (composables/rackLayout.ts), pour un rendu toujours fidèle.
 // Les photos d'équipement sont intégrées en base64 : le fichier exporté reste lisible seul, sans dépendre du serveur.
+import { api } from '@/api/client'
 import { RACK_H, RACK_LABEL, RACK_W, rackRows, yOf, onFaceDevices, textColorOn } from '@/composables/rackLayout'
 
 export type ExportFormat = 'png' | 'jpeg' | 'svg' | 'pdf'
@@ -140,6 +141,43 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
+interface Company { has_logo?: boolean; logo_version?: number | null; name: string | null; address: string | null; postal_code: string | null; city: string | null; country: string | null; phone: string | null; email: string | null; website: string | null; registration: string | null }
+
+/** Lignes de coordonnées de la société pour l'en-tête du PDF (vide si rien n'est renseigné dans Administration › Société). */
+function companyBlock(c: Company | null): { name: string | null; lines: string[] } {
+  if (!c) return { name: null, lines: [] }
+  const lines: string[] = []
+  if (c.address) lines.push(...c.address.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))
+  const town = [c.postal_code, c.city].filter(Boolean).join(' ')
+  if (town) lines.push(town)
+  if (c.country) lines.push(c.country)
+  const contact = [c.phone ? `Tél. ${c.phone}` : '', c.email, c.website].filter(Boolean).join(' · ')
+  if (contact) lines.push(contact)
+  if (c.registration) lines.push(c.registration)
+  return { name: c.name || null, lines }
+}
+
+/** Logo de la société en PNG (dataURL) à sa taille d'origine ; null si indisponible (l'export continue sans). */
+async function loadLogo(version?: number | null): Promise<{ dataUrl: string; width: number; height: number } | null> {
+  try {
+    const res = await fetch(`/api/company/logo?v=${version ?? ''}`, { credentials: 'same-origin' })
+    if (!res.ok) return null
+    const url = URL.createObjectURL(await res.blob())
+    try {
+      const img = await loadImage(url)
+      const c = document.createElement('canvas')
+      c.width = img.naturalWidth
+      c.height = img.naturalHeight
+      c.getContext('2d')?.drawImage(img, 0, 0)
+      return { dataUrl: c.toDataURL('image/png'), width: img.naturalWidth, height: img.naturalHeight }
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  } catch {
+    return null
+  }
+}
+
 /** Génère et télécharge l'export choisi. `filenameBase` sans extension. */
 export async function exportRack(data: any, opts: RackExportOptions, filenameBase: string): Promise<void> {
   const { svgText, width, height } = await buildExportSvg(data, opts)
@@ -172,8 +210,51 @@ export async function exportRack(data: any, opts: RackExportOptions, filenameBas
 
   if (opts.format === 'pdf') {
     const { jsPDF } = await import('jspdf')
-    const pdf = new jsPDF({ orientation: width >= height ? 'landscape' : 'portrait', unit: 'px', format: [width, height] })
-    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, width, height)
+    // En-tête : société (Administration › Société) à gauche, baie et date d'export à droite. Sans société renseignée, page = image seule.
+    const raw = await api.get<Company>('/company').catch(() => null)
+    const company = companyBlock(raw)
+    const logo = raw?.has_logo ? await loadLogo(raw.logo_version) : null
+    const hasHeader = !!company.name || company.lines.length > 0 || !!logo
+    const LINE = 13
+    const PAD = 18
+    const logoH = logo ? logo.height + 8 : 0
+    const headerH = hasHeader ? PAD * 2 + logoH + (company.name ? 20 : 0) + company.lines.length * LINE : 0
+    const pageW = hasHeader ? Math.max(width, 520) : width
+    const pageH = height + headerH
+    const pdf = new jsPDF({ orientation: pageW >= pageH ? 'landscape' : 'portrait', unit: 'px', format: [pageW, pageH] })
+    if (hasHeader) {
+      let y = PAD + 10
+      if (logo) {
+        pdf.addImage(logo.dataUrl, 'PNG', PAD, PAD, logo.width, logo.height)
+        y += logoH
+      }
+      pdf.setTextColor(30, 41, 59)
+      if (company.name) {
+        pdf.setFont('helvetica', 'bold')
+        pdf.setFontSize(13)
+        pdf.text(company.name, PAD, y)
+        y += 20
+      }
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(8.5)
+      pdf.setTextColor(71, 85, 105)
+      for (const line of company.lines) {
+        pdf.text(line, PAD, y)
+        y += LINE
+      }
+      const site = data?.rack?.site?.name ? `${data.rack.site.name} - ` : ''
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(10)
+      pdf.setTextColor(30, 41, 59)
+      pdf.text(`${site}${data?.rack?.name ?? ''}`, pageW - PAD, PAD + 10, { align: 'right' })
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(8.5)
+      pdf.setTextColor(100, 116, 139)
+      pdf.text(`Export du ${new Date().toLocaleDateString('fr-FR')}`, pageW - PAD, PAD + 24, { align: 'right' })
+      pdf.setDrawColor(203, 213, 225)
+      pdf.line(PAD, headerH - 4, pageW - PAD, headerH - 4)
+    }
+    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pageW - width) / 2, headerH, width, height)
     pdf.save(`${filenameBase}.pdf`)
     return
   }

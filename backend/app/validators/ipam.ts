@@ -38,20 +38,16 @@ export const subnetUpdateValidator = vine.compile(
     .toCamelCase()
 )
 
-export const splitValidator = vine.compile(
-  vine.object({ mask: vine.number().min(1).max(128).withoutDecimals(), create: vine.boolean().optional() })
-)
-
 // Format DNS assoupli : autorise aussi le tiret bas (_), très répandu sur les noms NetBIOS/Windows
 // bien qu'il ne soit pas strictement valide en DNS (RFC 1123).
-const host = /^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?)(\.[a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?)*$/
+export const hostnameRegex = /^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?)(\.[a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?)*$/
 
 export const ipValidator = vine.compile(
   vine
     .object({
       subnet_id: id(),
       ip: vine.string().trim().ipAddress(),
-      hostname: vine.string().trim().regex(host).nullable().optional(),
+      hostname: vine.string().trim().regex(hostnameRegex).nullable().optional(),
       description: optText(200),
       mac: vine
         .string()

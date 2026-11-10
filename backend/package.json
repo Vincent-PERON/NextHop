@@ -68,6 +68,7 @@
     "@adonisjs/shield": "^8.2.0",
     "@vinejs/vine": "^3.0.1",
     "argon2": "^0.44.0",
+    "exceljs": "4.4.0",
     "ldapts": "9.2.0",
     "luxon": "^3.7.2",
     "mysql2": "^3.24.4",

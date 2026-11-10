@@ -137,7 +137,7 @@ const saved = () => { addDevice.value = null; toast('Enregistré.'); load() }
       <button v-if="auth.can('delete', 'rack')" class="btn-danger" @click="removeRack"><Trash2 :size="14" /> Supprimer</button>
     </PageHeader>
 
-    <div class="grid gap-5 xl:grid-cols-[auto_1fr]">
+    <div class="grid gap-5 xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,22rem)]">
       <div class="card p-4">
         <p class="mb-3 text-xs text-slate-500">Cliquez sur une unité libre pour y ajouter un équipement.<span v-if="canMoveDevice"> Glissez un équipement pour le repositionner.</span> Zones hachurées : unités réservées ; pointillés : équipement pleine profondeur de l'autre face.</p>
         <div class="flex flex-wrap gap-6">
@@ -165,8 +165,6 @@ const saved = () => { addDevice.value = null; toast('Enregistré.'); load() }
           </dl>
           <p v-if="rack.comments" class="mt-2 text-slate-600">{{ rack.comments }}</p>
         </div>
-
-        <RackPhotos :rack-id="rack.id" />
 
         <div class="card p-4">
           <h3 class="mb-2 font-semibold">Affichage des équipements</h3>
@@ -212,6 +210,10 @@ const saved = () => { addDevice.value = null; toast('Enregistré.'); load() }
             <button class="btn-primary">Réserver</button>
           </form>
         </div>
+      </div>
+
+      <div class="space-y-5">
+        <RackPhotos :rack-id="rack.id" />
       </div>
     </div>
 

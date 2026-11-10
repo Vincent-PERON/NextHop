@@ -47,10 +47,15 @@ router
         router.get('search', '#controllers/search_controller')
         router.get('tools/mac-vendor', '#controllers/tools_controller.macVendor')
         router.get('modules', '#controllers/modules_controller.show')
+        router.get('company', '#controllers/company_controller.show')
+        router.get('company/logo', '#controllers/company_controller.logo')
 
         // --- Administration (comptes, groupes, autorisations, SMTP, journal d'audit) : super-utilisateurs uniquement
         router
           .group(() => {
+            router.put('admin/company', '#controllers/company_controller.update')
+            router.put('admin/company/logo', '#controllers/company_controller.uploadLogo')
+            router.delete('admin/company/logo', '#controllers/company_controller.removeLogo')
             router.get('admin/smtp', '#controllers/smtp_controller.show')
             router.put('admin/smtp', '#controllers/smtp_controller.update')
             router.post('admin/smtp/test', '#controllers/smtp_controller.test').use(smtpTestThrottle)
@@ -151,7 +156,8 @@ router
         router.resource('subnets', SubnetsController).apiOnly()
         router.get('subnets/:id/free', [SubnetsController, 'free']).use(requires(['view', 'subnet'], ['view', 'ip_address']))
         router.get('subnets/:id/map', [SubnetsController, 'map']).use(requires(['view', 'subnet'], ['view', 'ip_address']))
-        router.post('subnets/:id/split', [SubnetsController, 'split']).use(requires(['split', 'subnet']))
+        router.get('subnets/:id/export', '#controllers/subnet_excel_controller.export').use(requires(['view', 'subnet'], ['view', 'ip_address']))
+        router.post('subnets/:id/import', '#controllers/subnet_excel_controller.import').use(requires(['view', 'subnet']))
         router.get('subnets/:id/changelog', [SubnetsController, 'changelog']).use(requires(['view', 'subnet'], ['view', 'ip_address']))
 
         router.get('subnets/:id/scans', [ScansController, 'forSubnet']).use(requires(['view', 'subnet']))

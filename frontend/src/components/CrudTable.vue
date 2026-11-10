@@ -35,6 +35,8 @@ const props = defineProps<{
   editRouteBase?: string
   /** Masque le bouton « Ajouter » interne : la page l'affiche elle-même (ex. dans le PageHeader) et appelle openCreate(). */
   hideAdd?: boolean
+  /** Lignes resserrées (listes longues comme les adresses IP d'un sous-réseau). */
+  dense?: boolean
 }>()
 
 const auth = useAuth()
@@ -140,10 +142,10 @@ defineExpose({ reload: load, openCreate: (prefill?: Record<string, any>) => (edi
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-for="row in rows" :key="row.id" class="hover:bg-slate-50">
-            <td v-for="c in columns" :key="c.key" class="td">
+            <td v-for="c in columns" :key="c.key" class="td" :class="dense ? 'py-1.5!' : ''">
               <slot :name="'cell-' + c.key" :row="row">{{ c.render ? c.render(row) : (row[c.key] ?? '—') }}</slot>
             </td>
-            <td class="td whitespace-nowrap text-right">
+            <td class="td whitespace-nowrap text-right" :class="dense ? 'py-1.5!' : ''">
               <slot name="actions" :row="row" />
               <template v-if="may('change')">
                 <RouterLink v-if="editBase()" :to="`${editBase()}/${row.id}`" class="btn-default btn-sm" aria-label="Modifier"><Pencil :size="12" /></RouterLink>

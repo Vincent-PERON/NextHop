@@ -108,7 +108,7 @@ const editFields: Field[] = [
   { key: 'is_pool', label: "Pool d'adresses", type: 'checkbox' },
   { key: 'resolve_dns', label: 'Résolution DNS inverse (scans)', type: 'checkbox' },
 ]
-const submitEdit = (payload: Record<string, any>) => api.put(`/network/subnets/${editing.value.id}`, payload)
+const submitEdit = (payload: Record<string, any>) => api.put(`/subnets/${editing.value.id}`, payload)
 function edited() {
   editing.value = null
   toast('Enregistré.')
@@ -118,7 +118,7 @@ function edited() {
 async function remove(row: any) {
   if (!(await confirmDialog('Supprimer le sous-réseau', `Supprimer ${row.cidr} et ses ${row.used ?? 0} adresse(s) ?`))) return
   try {
-    await api.del(`/network/subnets/${row.id}`)
+    await api.del(`/subnets/${row.id}`)
     toast('Sous-réseau supprimé.')
     load()
     emit('changed')

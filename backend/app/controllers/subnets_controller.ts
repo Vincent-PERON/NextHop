@@ -3,9 +3,9 @@ import ResourceController from '#controllers/resource_controller'
 import Subnet from '#models/subnet'
 import Site from '#models/site'
 import IpAddress from '#models/ip_address'
-import { subnetCreateValidator, subnetUpdateValidator, splitValidator } from '#validators/ipam'
-import { cidrString, formatIp, parseCidr, splitCidr, usableRange } from '#services/ip'
-import { assertMaskLimits, createSubnet, normalizeNetworkFields, splitSubnet, subnetUsage, withSubnetLock } from '#services/subnet_service'
+import { subnetCreateValidator, subnetUpdateValidator } from '#validators/ipam'
+import { cidrString, formatIp, parseCidr, usableRange } from '#services/ip'
+import { assertMaskLimits, createSubnet, normalizeNetworkFields, subnetUsage, withSubnetLock } from '#services/subnet_service'
 import AuditLog from '#models/audit_log'
 import { unprocessable } from '#exceptions/unprocessable'
 import { audit } from '#services/audit'
@@ -132,21 +132,6 @@ export default class SubnetsController extends ResourceController {
       size: Number(size),
       cells: rows.map((r) => ({ offset: Number(r.address - range.first), state: r.state, id: r.id, hostname: r.hostname })),
     }
-  }
-
-  /** Remplace un sous-réseau par ses parties ; les adresses IP sont reportées dans la partie qui les contient. */
-  async split(ctx: HttpContext) {
-    const subnet = await findScoped(ctx, Subnet, 'subnet', 'split', ctx.params.id)
-    const { mask, create } = await ctx.request.validateUsing(splitValidator)
-    if (mask <= subnet.mask || mask - subnet.mask > 8) return unprocessable('Le nouveau masque doit être plus long (8 bits maximum de différence).')
-    const parts = splitCidr({ version: subnet.version, mask: subnet.mask, start: subnet.networkStart, end: subnet.networkEnd }, mask, 256)
-    if (!parts.length) return unprocessable('Masque invalide.')
-    if (!create) return { subnets: parts.map(cidrString) }
-
-    const created = await splitSubnet(subnet, parts)
-    await audit(ctx, 'update', 'subnet', subnet.id, { split_into: created.length, mask, from: subnet.cidr })
-    ctx.response.status(201)
-    return { subnets: created.map((s) => s.cidr), ids: created.map((s) => s.id) }
   }
 
   async destroy(ctx: HttpContext) {
