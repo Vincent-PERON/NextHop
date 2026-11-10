@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Activity, History, Radar, Settings, X } from 'lucide-vue-next'
 import type { ScanType } from '@/composables/useScan'
 
-const props = defineProps<{ busy: boolean; ipv6: boolean; canAdd: boolean }>()
+const props = defineProps<{ busy: boolean; ipv6: boolean; canAdd: boolean; canAdvanced: boolean }>()
 const emit = defineEmits<{ start: [type: ScanType, autoApply?: boolean]; history: [] }>()
 
 const open = ref(false)
@@ -12,12 +12,15 @@ const method = ref<ScanType>('ping')
 const autoApply = ref(false)
 const root = ref<HTMLElement | null>(null)
 
-const methods: { key: ScanType; label: string; help: string }[] = [
-  { key: 'ping_snmp', label: 'Ping + ARP SNMP (recommandé si le VLAN est routé)', help: "Ping de chaque adresse depuis le serveur, puis lecture de la table ARP de l'équipement de découverte (pare-feu ou cœur qui porte l'interface VLAN) : MAC de tous les hôtes, y compris ceux qui ne répondent pas au ping." },
+const allMethods: { key: ScanType; label: string; help: string; advanced?: boolean }[] = [
+  { key: 'ping_snmp', advanced: true, label: 'Ping + ARP SNMP (recommandé si le VLAN est routé)', help: "Ping de chaque adresse depuis le serveur, puis lecture de la table ARP de l'équipement de découverte (pare-feu ou cœur qui porte l'interface VLAN) : MAC de tous les hôtes, y compris ceux qui ne répondent pas au ping." },
   { key: 'ping', label: 'Ping (ICMP)', help: 'Envoie un ping à chaque adresse du sous-réseau.' },
-  { key: 'nmap', label: 'Nmap', help: 'Balayage nmap -sn (nmap doit être installé sur le serveur).' },
-  { key: 'snmp', label: 'SNMP (table ARP)', help: "Lit seulement la table ARP de l'équipement de découverte (ne voit que les hôtes qu'il a contactés récemment)." },
+  { key: 'nmap', advanced: true, label: 'Nmap', help: 'Balayage nmap -sn (nmap doit être installé sur le serveur).' },
+  { key: 'snmp', advanced: true, label: 'SNMP (table ARP)', help: "Lit seulement la table ARP de l'équipement de découverte (ne voit que les hôtes qu'il a contactés récemment)." },
 ]
+
+/** Ping ICMP : droit « scan ». nmap / SNMP : droit « scans avancés » (ils peuvent charger le réseau). */
+const methods = computed(() => allMethods.filter((m) => !m.advanced || props.canAdvanced))
 
 function outside(e: MouseEvent) {
   if (root.value && !root.value.contains(e.target as Node)) open.value = false

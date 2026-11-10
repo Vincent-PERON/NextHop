@@ -282,6 +282,8 @@ export async function planScan(subnet: Subnet, type: ScanType): Promise<{ total:
   if (type === 'ping' || type === 'status') {
     const total = (await pingTargets(subnet, type)).length
     if (type === 'status' && total === 0) throw new UserFacingError("Aucune adresse enregistrée à tester dans ce sous-réseau.")
+    // même plafond que la découverte : un scan d'état sur un très grand sous-réseau enverrait autant de pings
+    if (total > maxHosts()) throw new UserFacingError(`Trop d'adresses à tester (${total}, maximum ${maxHosts()}).`)
     return { total, estimatedSeconds: Math.max(2, Math.ceil((total / concurrency()) * 1.2) + 1) }
   }
   if (type === 'nmap') return { total: Number(size), estimatedSeconds: Math.max(8, Math.ceil(Number(size) * 0.06) + 6) }

@@ -240,7 +240,7 @@ test.group('rbac', (group) => {
 
   test('administration : toutes les autorisations attribuables ne donnent jamais accès aux routes réservées aux super-utilisateurs', async ({ client }) => {
     const user = await mkUser()
-    const perm = await mkPerm({ types: ['subnet', 'ip_address', 'rack', 'rack_reservation', 'device'], actions: ['add', 'change', 'delete', 'scan'] })
+    const perm = await mkPerm({ types: ['subnet', 'ip_address', 'rack', 'rack_reservation', 'device'], actions: ['add', 'change', 'delete', 'scan', 'scan_advanced'] })
     await user.related('permissions').attach([perm.id])
     for (const url of ['/api/users', '/api/groups', '/api/object-permissions', '/api/admin/smtp', '/api/admin/object-types', '/api/audit-logs', '/api/custom-fields']) {
       ;(await client.get(url).loginAs(user)).assertStatus(403)
@@ -347,7 +347,7 @@ test.group('rbac', (group) => {
     const types = (await client.get('/api/admin/object-types').loginAs(admin)).body()
     assert.isTrue(types.types.some((t: any) => t.key === 'subnet' && t.actions.includes('scan')))
     assert.isFalse(types.types.some((t: any) => ['user', 'group', 'object_permission', 'vlan', 'site', 'custom_field'].includes(t.key)))
-    assert.deepEqual(types.types.find((t: any) => t.key === 'subnet').actions, ['add', 'change', 'delete', 'scan'])
+    assert.deepEqual(types.types.find((t: any) => t.key === 'subnet').actions, ['add', 'change', 'delete', 'scan', 'scan_advanced'])
     assert.isTrue(types.baseline.some((t: any) => t.key === 'site'))
 
     ;(await post({ name: 'x', object_types: ['inconnu'], actions: ['add'] })).assertStatus(422)

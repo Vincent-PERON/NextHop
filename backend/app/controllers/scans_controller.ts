@@ -8,11 +8,13 @@ import { conflict, unprocessable } from '#exceptions/unprocessable'
 import { audit } from '#services/audit'
 import { accessFor, assertPermits, authorize, findScoped } from '#services/access'
 import { importHits } from '#services/scan_import'
+import { assertScanAllowed, isAdvancedScan, withScanStartLock } from '#services/scan_limits'
 
 export default class ScansController {
   async start(ctx: HttpContext) {
-    const subnet = await findScoped(ctx, Subnet, 'subnet', 'scan', ctx.params.id)
     const { type, auto_apply: autoApplyWanted } = await ctx.request.validateUsing(scanValidator)
+    // Ping ICMP : droit « scan ». Méthodes avancées (nmap, SNMP) : droit dédié « scan_advanced », en plus de « scan ».
+    const subnet = await findScoped(ctx, Subnet, 'subnet', isAdvancedScan(type) ? 'scan_advanced' : 'scan', ctx.params.id)
 
     // Ajout automatique : exige le droit d'ajouter des adresses dans ce sous-réseau, vérifié dès le lancement
     let autoApply = false
@@ -26,29 +28,34 @@ export default class ScansController {
       autoFill = (await accessFor(ctx)).can('change', 'ip_address')
     }
 
-    const active = await Scan.query()
-      .where('subnet_id', subnet.id)
-      .whereIn('status', ['pending', 'running'])
-      .where('created_at', '>', DateTime.now().minus({ minutes: 30 }).toSQL({ includeOffset: false })!)
-      .first()
-    if (active) return conflict('Un scan est déjà en cours pour ce sous-réseau.')
+    const user = ctx.auth.user!
+    const scan = await withScanStartLock(async () => {
+      const active = await Scan.query()
+        .where('subnet_id', subnet.id)
+        .whereIn('status', ['pending', 'running'])
+        .where('created_at', '>', DateTime.now().minus({ minutes: 30 }).toSQL({ includeOffset: false })!)
+        .first()
+      if (active) return conflict('Un scan est déjà en cours pour ce sous-réseau.')
 
-    let plan: { total: number; estimatedSeconds: number }
-    try {
-      plan = await planScan(subnet, type)
-    } catch (e) {
-      if (e instanceof UserFacingError) return unprocessable(e.message)
-      throw e
-    }
-    const scan = await Scan.create({
-      subnetId: subnet.id,
-      type,
-      status: 'pending',
-      total: plan.total,
-      estimatedSeconds: plan.estimatedSeconds,
-      userId: ctx.auth.user!.id,
-      autoApply,
-      autoFill,
+      let plan: { total: number; estimatedSeconds: number }
+      try {
+        plan = await planScan(subnet, type)
+      } catch (e) {
+        if (e instanceof UserFacingError) return unprocessable(e.message)
+        throw e
+      }
+      // plafonds anti-flood (scans simultanés, par utilisateur, par heure, délai par sous-réseau)
+      await assertScanAllowed({ userId: user.id, isSuperuser: user.isSuperuser, subnetId: subnet.id })
+      return Scan.create({
+        subnetId: subnet.id,
+        type,
+        status: 'pending',
+        total: plan.total,
+        estimatedSeconds: plan.estimatedSeconds,
+        userId: user.id,
+        autoApply,
+        autoFill,
+      })
     })
     await audit(ctx, 'scan', 'subnet', subnet.id, { type })
     // Exécution asynchrone en arrière-plan ; le client interroge GET /scans/:id

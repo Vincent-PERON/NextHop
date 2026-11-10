@@ -33,4 +33,9 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   SCAN_MAX_HOSTS: Env.schema.number.optional(),
   SCAN_CONCURRENCY: Env.schema.number.optional(),
+  // Anti-flood : plafonds de lancement des scans (voir #services/scan_limits)
+  SCAN_MAX_CONCURRENT: Env.schema.number.optional(),
+  SCAN_USER_MAX_ACTIVE: Env.schema.number.optional(),
+  SCAN_USER_PER_HOUR: Env.schema.number.optional(),
+  SCAN_SUBNET_COOLDOWN: Env.schema.number.optional(),
 })
