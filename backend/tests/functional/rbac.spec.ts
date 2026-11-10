@@ -226,22 +226,21 @@ test.group('rbac', (group) => {
     ;(await client.put(`/api/subnets/${s.id}`).loginAs(user).withCsrfToken().json({ name: 'x' })).assertStatus(403)
   })
 
-  test('actions supplémentaires : découper et scanner sont des droits distincts', async ({ client }) => {
+  test('actions supplémentaires : scanner est un droit distinct', async ({ client, assert }) => {
     const user = await mkUser()
     await Subnet.query().delete()
     const s = await mkSubnet((await mkSite()).id)
     const perm = await mkPerm({ types: ['subnet'], actions: ['change', 'delete'] })
     await user.related('permissions').attach([perm.id])
-    ;(await client.post(`/api/subnets/${s.id}/split`).loginAs(user).withCsrfToken().json({ mask: 25 })).assertStatus(403)
     ;(await client.post(`/api/subnets/${s.id}/scans`).loginAs(user).withCsrfToken().json({ type: 'status' })).assertStatus(403)
-    perm.merge({ actions: ['split'] })
+    perm.merge({ actions: ['scan'] })
     await perm.save()
-    ;(await client.post(`/api/subnets/${s.id}/split`).loginAs(user).withCsrfToken().json({ mask: 25 })).assertStatus(200)
+    assert.notEqual((await client.post(`/api/subnets/${s.id}/scans`).loginAs(user).withCsrfToken().json({ type: 'status' })).status(), 403)
   })
 
   test('administration : toutes les autorisations attribuables ne donnent jamais accès aux routes réservées aux super-utilisateurs', async ({ client }) => {
     const user = await mkUser()
-    const perm = await mkPerm({ types: ['subnet', 'ip_address', 'rack', 'rack_reservation', 'device'], actions: ['add', 'change', 'delete', 'scan', 'split'] })
+    const perm = await mkPerm({ types: ['subnet', 'ip_address', 'rack', 'rack_reservation', 'device'], actions: ['add', 'change', 'delete', 'scan'] })
     await user.related('permissions').attach([perm.id])
     for (const url of ['/api/users', '/api/groups', '/api/object-permissions', '/api/admin/smtp', '/api/admin/object-types', '/api/audit-logs', '/api/custom-fields']) {
       ;(await client.get(url).loginAs(user)).assertStatus(403)
@@ -348,7 +347,7 @@ test.group('rbac', (group) => {
     const types = (await client.get('/api/admin/object-types').loginAs(admin)).body()
     assert.isTrue(types.types.some((t: any) => t.key === 'subnet' && t.actions.includes('scan')))
     assert.isFalse(types.types.some((t: any) => ['user', 'group', 'object_permission', 'vlan', 'site', 'custom_field'].includes(t.key)))
-    assert.deepEqual(types.types.find((t: any) => t.key === 'subnet').actions, ['add', 'change', 'delete', 'scan', 'split'])
+    assert.deepEqual(types.types.find((t: any) => t.key === 'subnet').actions, ['add', 'change', 'delete', 'scan'])
     assert.isTrue(types.baseline.some((t: any) => t.key === 'site'))
 
     ;(await post({ name: 'x', object_types: ['inconnu'], actions: ['add'] })).assertStatus(422)

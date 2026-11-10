@@ -87,6 +87,7 @@ const router = createRouter({
         { path: 'admin/permissions/new', name: 'admin-permission-new', component: () => import('@/views/admin/PermissionFormView.vue'), meta: { section: ['Administration', 'Utilisateurs'], superuser: true } },
         { path: 'admin/permissions/:id', name: 'admin-permission', component: () => import('@/views/admin/PermissionFormView.vue'), props: true, meta: { section: ['Administration', 'Utilisateurs'], superuser: true } },
         { path: 'admin/auth', name: 'admin-auth', component: () => import('@/views/admin/AuthProvidersView.vue'), meta: { section: ['Administration', 'Paramètres généraux'], superuser: true } },
+        { path: 'admin/company', name: 'admin-company', component: () => import('@/views/admin/CompanyView.vue'), meta: { section: ['Administration', 'Paramètres généraux'], superuser: true } },
         { path: 'admin/email', name: 'admin-email', component: () => import('@/views/admin/EmailSettingsView.vue'), meta: { section: ['Administration', 'Paramètres généraux'], superuser: true } },
         { path: 'admin/audit', name: 'admin-audit', component: () => import('@/views/AuditView.vue'), meta: { section: 'Administration', superuser: true } },
         { path: 'audit', redirect: '/admin/audit' },

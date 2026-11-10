@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ChevronsRight, CircleCheck, Gauge, House, Network, Pencil, Route, Scissors, Tag, Trash2, Wand2, X } from 'lucide-vue-next'
+import { ChevronsRight, CircleCheck, FileSpreadsheet, Gauge, House, Network, Pencil, Route, Tag, Trash2, Wand2, X } from 'lucide-vue-next'
 import { api, ApiError } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import CrudTable from '@/components/CrudTable.vue'
 import FormModal, { type Field } from '@/components/FormModal.vue'
 import UsageBar from '@/components/UsageBar.vue'
 import SubnetMap from '@/components/subnet/SubnetMap.vue'
-import SubnetSplit from '@/components/subnet/SubnetSplit.vue'
 import SubnetChangelog from '@/components/subnet/SubnetChangelog.vue'
 import ScanMenu from '@/components/subnet/ScanMenu.vue'
+import SubnetExcel from '@/components/subnet/SubnetExcel.vue'
 import ScanPanel from '@/components/subnet/ScanPanel.vue'
 import ScanHistory from '@/components/subnet/ScanHistory.vue'
 import MacVendorIcon from '@/components/MacVendorIcon.vue'
@@ -29,10 +29,10 @@ const auth = useAuth()
 
 const subnet = ref<any>(null)
 const tab = ref<'addresses' | 'changelog'>('addresses')
-const splitting = ref(false)
 const changelog = ref<InstanceType<typeof SubnetChangelog> | null>(null)
 const showHistory = ref(false)
 const editing = ref(false)
+const excel = ref(false)
 const table = ref<InstanceType<typeof CrudTable> | null>(null)
 const map = ref<InstanceType<typeof SubnetMap> | null>(null)
 const tableKey = ref(0)
@@ -136,7 +136,7 @@ const usageAccent = (p: number) =>
         </nav>
       </template>
       <ScanMenu v-if="auth.can('scan', 'subnet')" :busy="scan.active.value" :ipv6="subnet.version === 6" @start="scan.start" @history="scan.loadHistory().then(() => (showHistory = true))" />
-      <button v-if="auth.can('split', 'subnet')" class="btn-default" @click="splitting = true"><Scissors :size="14" /> Découper</button>
+      <button v-if="auth.can('view', 'ip_address')" class="btn-default" @click="excel = true"><FileSpreadsheet :size="14" /> Import / Export</button>
       <button v-if="auth.can('change', 'subnet')" class="btn-default" @click="editing = true"><Pencil :size="14" /> Modifier</button>
       <button v-if="auth.can('delete', 'subnet')" class="btn-danger" @click="remove"><Trash2 :size="14" /> Supprimer</button>
     </PageHeader>
@@ -184,7 +184,7 @@ const usageAccent = (p: number) =>
     </div>
 
     <div v-show="tab === 'addresses'">
-      <CrudTable :key="tableKey" ref="table" resource="ip-addresses" perm="ip_address" noun="une adresse IP" sort="address" :columns="columns" :fields="fields" :transform-for-edit="rowForEdit" :transform-payload="splitCustomPayload" :fixed-query="{ subnet_id: subnet.id }" :defaults="{ state: 'active' }"
+      <CrudTable dense :key="tableKey" ref="table" resource="ip-addresses" perm="ip_address" noun="une adresse IP" sort="address" :columns="columns" :fields="fields" :transform-for-edit="rowForEdit" :transform-payload="splitCustomPayload" :fixed-query="{ subnet_id: subnet.id }" :defaults="{ state: 'active' }"
         :filters="[{ param: 'state', label: 'État', options: Object.entries(stateLabels).map(([value, label]) => ({ value, label })) }]" :initial-q="highlight" @changed="() => { load(); map?.reload(); changelog?.reload() }">
         <template #toolbar><button v-if="auth.can('add', 'ip_address')" class="btn-add" @click="firstFree"><Wand2 :size="14" /> Première IP libre</button></template>
         <template #cell-ip="{ row }"><span class="font-mono" :class="row.ip === highlight ? 'rounded bg-yellow-100 px-1' : ''">{{ row.ip }}</span></template>
@@ -205,12 +205,7 @@ const usageAccent = (p: number) =>
     <SubnetChangelog v-show="tab === 'changelog'" ref="changelog" :subnet-id="subnet.id" :custom-fields="customDefs" />
     </template>
 
-    <div v-if="splitting" class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-24" role="dialog" aria-modal="true" @keydown.esc="splitting = false">
-      <div class="w-full max-w-xl">
-        <div class="mb-2 flex justify-end"><button class="rounded bg-surface p-1 text-slate-500 hover:text-slate-800" aria-label="Fermer" @click="splitting = false"><X :size="18" /></button></div>
-        <SubnetSplit :subnet="subnet" />
-      </div>
-    </div>
+    <SubnetExcel v-if="excel" :subnet-id="subnet.id" :cidr="subnet.cidr" @close="excel = false" @imported="refreshAll" />
 
     <FormModal v-if="editing" title="Modifier le sous-réseau" :fields="editFields" :initial="subnet" :submit="(p) => api.put(`/subnets/${id}`, p)" @close="editing = false" @saved="() => { editing = false; toast('Enregistré.'); load() }" />
   </template>

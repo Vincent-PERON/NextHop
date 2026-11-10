@@ -1,10 +1,8 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Site from '#models/site'
-import Subnet from '#models/subnet'
-import IpAddress from '#models/ip_address'
-import { parseCidr, splitCidr } from '#services/ip'
-import { createSubnet, splitSubnet, withSubnetLock } from '#services/subnet_service'
+import { parseCidr } from '#services/ip'
+import { createSubnet, withSubnetLock } from '#services/subnet_service'
 
 // Chaque test s'exécute dans une transaction annulée : la base de développement n'est pas modifiée.
 test.group('subnet service', (group) => {
@@ -42,28 +40,5 @@ test.group('subnet service', (group) => {
     await add(s.id, '203.0.113.0/24')
     await add(s.id, '2001:db8:100::/48')
     await assert.rejects(() => add(s.id, '2001:db8:100:5::/64'), /empiète/)
-  })
-
-  test('le découpage remplace le parent et reporte les IP dans la bonne partie', async ({ assert }) => {
-    const s = await site('T5')
-    const parent = await add(s.id, '203.0.112.0/23')
-    await IpAddress.create({ subnetId: parent.id, address: BigInt(0xcb007000 + 10), state: 'active' })
-    await IpAddress.create({ subnetId: parent.id, address: BigInt(0xcb007000 + 256 + 20), state: 'active' })
-    const parts = splitCidr({ version: 4, mask: parent.mask, start: parent.networkStart, end: parent.networkEnd }, 24)
-    const children = await splitSubnet(parent, parts)
-
-    assert.deepEqual(children.map((c) => c.cidr), ['203.0.112.0/24', '203.0.113.0/24'])
-    assert.isNull(await Subnet.find(parent.id))
-    const ips = await IpAddress.query().whereIn('subnet_id', children.map((c) => c.id)).orderBy('address')
-    assert.deepEqual(ips.map((i) => i.subnetId), [children[0].id, children[1].id])
-  })
-
-  test('le découpage est refusé si une IP deviendrait adresse réseau', async ({ assert }) => {
-    const s = await site('T6')
-    const parent = await add(s.id, '203.0.112.0/24')
-    await IpAddress.create({ subnetId: parent.id, address: BigInt(0xcb007000 + 128), state: 'active' })
-    const parts = splitCidr({ version: 4, mask: 24, start: parent.networkStart, end: parent.networkEnd }, 25)
-    await assert.rejects(() => splitSubnet(parent, parts), /adresse réseau ou broadcast/)
-    assert.isNotNull(await Subnet.find(parent.id))
   })
 })

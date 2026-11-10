@@ -4,9 +4,10 @@ import ResourceController from '#controllers/resource_controller'
 import IpAddress from '#models/ip_address'
 import Subnet from '#models/subnet'
 import { ipValidator } from '#validators/ipam'
-import { formatIp, parseIp, usableRange } from '#services/ip'
+import { parseIp, usableRange } from '#services/ip'
 import { unprocessable } from '#exceptions/unprocessable'
 import { listCustomFields, validateCustomValues } from '#services/custom_fields'
+import { ipSnapshot } from '#services/subnet_excel'
 
 export default class IpAddressesController extends ResourceController {
   protected model = IpAddress
@@ -18,22 +19,8 @@ export default class IpAddressesController extends ResourceController {
   protected filters = { subnet_id: 'subnet_id', state: 'state', device_id: 'device_id' }
 
   protected async snapshot(row: IpAddress) {
-    const subnet = await Subnet.find(row.subnetId)
-    // un champ personnalisé = une clé `cf_<nom>` : l'historique montre chaque changement séparément
-    const custom: Record<string, unknown> = {}
-    for (const def of await listCustomFields()) custom[`cf_${def.name}`] = row.customFields?.[def.name] ?? null
-    return {
-      ip: subnet ? formatIp(row.address, subnet.version) : String(row.address),
-      hostname: row.hostname,
-      description: row.description,
-      mac: row.mac,
-      owner: row.owner,
-      state: row.state,
-      note: row.note,
-      device_id: row.deviceId,
-      exclude_ping: row.excludePing,
-      ...custom,
-    }
+    const subnet = await Subnet.findOrFail(row.subnetId)
+    return ipSnapshot(row, subnet, await listCustomFields())
   }
   protected async auditLabel(row: IpAddress) {
     return (await this.snapshot(row)).ip

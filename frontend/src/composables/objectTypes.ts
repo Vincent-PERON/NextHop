@@ -24,4 +24,4 @@ export async function loadObjectTypes(): Promise<ObjectTypesResponse> {
   return cache.value
 }
 
-export const actionLabels: Record<string, string> = { view: 'Consulter', add: 'Ajouter', change: 'Modifier', delete: 'Supprimer', scan: 'Scanner', split: 'Découper', cancel: 'Annuler' }
+export const actionLabels: Record<string, string> = { view: 'Consulter', add: 'Ajouter', change: 'Modifier', delete: 'Supprimer', scan: 'Scanner', cancel: 'Annuler' }

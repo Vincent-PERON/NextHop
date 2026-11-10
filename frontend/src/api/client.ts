@@ -87,6 +87,21 @@ export async function downloadPost(path: string, body: unknown): Promise<{ blob:
   return { blob: await res.blob(), filename: name.replace(/[^A-Za-z0-9._-]/g, '_') }
 }
 
+/** Téléchargement d'un fichier produit par une requête GET (ex. export Excel) : reçu en mémoire puis proposé à l'enregistrement. */
+export async function downloadGet(path: string, fallbackName = 'export.xlsx'): Promise<void> {
+  const res = await fetch(new URL('/api' + path, window.location.origin), { headers: { Accept: '*/*' }, credentials: 'same-origin' })
+  if (!res.ok) await toResult(res, path) // lève ApiError avec le message du serveur
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name.replace(/[^A-Za-z0-9._-]/g, '_')
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export const api = {
   get: <T = any>(path: string, query?: Query) => request<T>('GET', path, undefined, query),
   post: <T = any>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),

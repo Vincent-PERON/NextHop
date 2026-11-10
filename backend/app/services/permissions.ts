@@ -41,11 +41,10 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     label: 'Sous-réseau',
     group: 'IPAM',
     baseline: true,
-    grantable: ['add', 'change', 'delete', 'scan', 'split'],
+    grantable: ['add', 'change', 'delete', 'scan'],
     constraintFields: ['id', 'site_id', 'vlan_id', 'version'],
     extraActions: [
       { key: 'scan', label: 'Scanner (scan d’état et de découverte, import des hôtes)' },
-      { key: 'split', label: 'Découper' },
     ],
   },
   { key: 'ip_address', label: 'Adresse IP', group: 'IPAM', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'subnet_id', 'state', 'device_id'] },

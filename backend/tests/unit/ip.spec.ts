@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { cidrString, formatIp, parseCidr, parseIp, splitCidr, subnetSize, usableRange, overlaps } from '#services/ip'
+import { cidrString, formatIp, parseCidr, parseIp, subnetSize, usableRange, overlaps } from '#services/ip'
 
 test.group('ip service', () => {
   test('parse/format IPv4', ({ assert }) => {
@@ -32,11 +32,10 @@ test.group('ip service', () => {
     assert.equal(parseCidr('2001:db8::/64')!.mask, 64)
   })
 
-  test('split & overlap', ({ assert }) => {
-    const c = parseCidr('10.0.0.0/24')!
-    const parts = splitCidr(c, 26)
-    assert.deepEqual(parts.map(cidrString), ['10.0.0.0/26', '10.0.0.64/26', '10.0.0.128/26', '10.0.0.192/26'])
-    assert.isTrue(overlaps(c, parts[1]))
-    assert.isFalse(overlaps(parts[0], parts[1]))
+  test('chevauchement', ({ assert }) => {
+    const a = parseCidr('10.0.0.0/25')!
+    const b = parseCidr('10.0.0.128/25')!
+    assert.isTrue(overlaps(parseCidr('10.0.0.0/24')!, b))
+    assert.isFalse(overlaps(a, b))
   })
 })
