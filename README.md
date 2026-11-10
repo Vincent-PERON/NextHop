@@ -216,3 +216,9 @@ cd frontend && npm run typecheck
 - Générer un `APP_KEY` unique et fort (`openssl rand -hex 32`) et le **sauvegarder à part** : il chiffre les sessions, les communautés SNMP et les secrets SMTP/LDAP/SSO — sa perte les rend tous illisibles.
 - Mots de passe MariaDB forts dans `.env` ; sauvegardes **chiffrées et testées** du répertoire `data/mariadb` (voir `backup.sh`).
 - Si vous ne déployez pas avec le `docker-compose.yml` / `Caddyfile` fournis (reverse proxy ou orchestrateur différent) : reproduire vous-même l'origine unique HTTPS et les en-têtes ci-dessus.
+
+## Licence
+
+NextHop est un logiciel libre distribué sous licence **GNU AGPL 3.0 ou ultérieure** (voir [`LICENSE`](LICENSE)).
+Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer gratuitement ; toute version modifiée mise à
+disposition d'utilisateurs, y compris via un service en ligne, doit être publiée sous la même licence avec ses sources.
