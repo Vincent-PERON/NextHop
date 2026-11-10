@@ -240,14 +240,6 @@ docker image prune -f                                # 6. (facultatif) supprimer
 
 La coupure est de quelques secondes (redémarrage de l'API). Les migrations sont **appliquées automatiquement mais jamais annulées automatiquement** : pour revenir en arrière après une mise à jour qui a modifié la base, remettez l'ancienne valeur de `NEXTHOP_VERSION` **et** restaurez la sauvegarde faite à l'étape 1 (§7.3). Utilisez toujours un numéro de version précis en production, pas `latest`.
 
-#### Être prévenu des nouvelles versions
-
-Dans **Administration › Mises à jour**, un super-utilisateur peut activer la vérification des nouvelles versions : NextHop lit alors de temps en temps le fichier de mises à jour publié par l'éditeur (adresse fournie avec votre livraison, éventuellement déjà pré-remplie par `NEXTHOP_UPDATE_URL` dans `.env`). Quand une version est disponible, un bandeau et une pastille préviennent les super-utilisateurs ; la page indique le **type** de mise à jour (correctif, mineure ou majeure), les alertes (sécurité, modification de la base de données, interruption prévue, changements pouvant affecter l'utilisation), les notes de version, permet de **télécharger une sauvegarde de la base**, et affiche les commandes ci-dessus, déjà complétées avec la bonne version. L'application ne se met pas à jour seule : ces commandes restent à lancer par un administrateur du serveur.
-
-**Mise à jour en un clic (facultative).** Si l'**agent de mise à jour** est installé sur le serveur (`updater/install.sh`, voir `updater/README.md`), la page propose en plus un bouton *Mettre à jour maintenant* : l'agent sauvegarde la base, télécharge les images, relance NextHop et vérifie son démarrage, avec retour arrière automatique si la base n'a pas été modifiée. L'application elle-même n'a toujours aucun accès à Docker : elle ne fait que déposer une demande que l'agent revérifie (signature de l'éditeur, version proposée) avant d'agir.
-
-La vérification est **désactivée par défaut** et c'est le seul appel sortant de l'application : elle n'envoie que la version installée, aucune donnée de votre base. Sans réseau sortant, ou si vous préférez, laissez-la désactivée : la procédure manuelle ci-dessus reste valable.
-
 ### 6.2 Mettre à jour les images de base (sécurité)
 
 L'image `mariadb` reçoit des correctifs de sécurité ; ceux de Caddy et de Node sont **inclus dans les images NextHop** : ils arrivent avec chaque nouvelle version publiée par l'éditeur (demandez-lui une version régulièrement, et en cas d'alerte de sécurité). Une fois par mois environ :
@@ -314,22 +306,6 @@ Vérifiez ensuite la connexion et quelques données. **Faites un essai de restau
 ### 7.4 Reprendre des données depuis un environnement de développement
 
 Faites un dump de la base de développement (`mariadb-dump`), restaurez-le comme ci-dessus, et **réutilisez le même `APP_KEY`** si vous voulez conserver les secrets déjà saisis (SMTP, LDAP, SSO) ; sinon ressaisissez-les dans l'interface.
-
-### 7.5 Sauvegarde téléchargée depuis l'application (chiffrée)
-
-La sauvegarde proposée par **Administration › Mises à jour** est **chiffrée** (AES-256-GCM) avec la phrase secrète choisie au téléchargement. NextHop ne la conserve pas : **sans elle, la sauvegarde est irrécupérable**. Notez-la dans un gestionnaire de mots de passe, copiez le fichier `.sql.gz.enc` hors du serveur, et supprimez-le de l'ordinateur qui l'a reçu une fois la mise à jour réussie.
-
-Pour la restaurer, déchiffrez-la d'abord (la phrase est demandée au clavier ; le fichier produit n'apparaît qu'une fois **toute** la sauvegarde vérifiée, une sauvegarde modifiée ou tronquée est refusée) :
-
-```bash
-cd /opt/nexthop
-docker compose run --rm --no-deps --user "$(id -u):$(id -g)" --entrypoint node -v "$PWD:/restore" backend \
-  scripts/decrypt-backup.mjs /restore/nexthop-sauvegarde-AAAAMMJJTHHMMSSZ.sql.gz.enc /restore/sauvegarde.sql.gz
-```
-
-Puis restaurez `sauvegarde.sql.gz` exactement comme au § 7.3 (en remplaçant le fichier de `gzip -dc`). Le même script existe dans le dépôt (`backend/scripts/decrypt-backup.mjs`, Node.js 18+, aucune dépendance) pour déchiffrer sur un poste sans Docker. Pensez à supprimer le `.sql.gz` déchiffré après la restauration.
-
-> Le téléchargement demande le **mot de passe local** du compte. Un super-utilisateur qui se connecte uniquement par LDAP/SSO n'en a pas de connu : définissez-lui-en un (Administration › Utilisateurs) avant d'en avoir besoin.
 
 ---
 
@@ -534,20 +510,12 @@ Chaque étape du §13.2 porte l'étiquette **[ÉDITEUR]** ou **[CLIENT]**. On ne
 
 ### 13.1 Publier une version **[ÉDITEUR]** (en `linux/amd64`)
 
-**Chemin normal : automatique.** Rédigez les notes de version (`node tools/release/new-release.mjs X.Y.Z`, fichier `releases/X.Y.Z.md`), fusionnez dans `main`, puis posez le tag :
-
-```bash
-git tag vX.Y.Z && git push origin vX.Y.Z
-```
-
-La chaîne `.github/workflows/release.yml` construit et publie les images (numéro de version posé dans l'image), puis signe et publie le fichier de mises à jour que voient les clients dans Administration › Mises à jour. Un seul clic de votre part : l'approbation de l'environnement `release`. Mise en place et détails : `tools/release/README.md`.
-
-**Secours : manuel, depuis votre poste.** Le numéro de version doit être passé à la construction (`--build-arg APP_VERSION=X.Y.Z`), faute de quoi l'installation se croit « de développement » et ne reçoit aucune notification :
+Construisez et poussez les deux images depuis votre poste (à adapter à la version publiée) :
 
 ```bash
 gh auth refresh -h github.com -s write:packages      # une seule fois
 gh auth token | docker login ghcr.io -u Vincent-PERON --password-stdin
-docker build --platform linux/amd64 --build-arg APP_VERSION=X.Y.Z -t ghcr.io/vincent-peron/nexthop-backend:X.Y.Z ./backend
+docker build --platform linux/amd64 -t ghcr.io/vincent-peron/nexthop-backend:X.Y.Z ./backend
 docker build --platform linux/amd64 -t ghcr.io/vincent-peron/nexthop-web:X.Y.Z ./frontend
 docker push ghcr.io/vincent-peron/nexthop-backend:X.Y.Z && docker push ghcr.io/vincent-peron/nexthop-web:X.Y.Z
 ```
@@ -561,7 +529,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" -H "Accep
 ```
 
 - N'ajoutez **pas** l'étiquette `org.opencontainers.image.source` aux images : elle lie le paquet au dépôt de code et peut lui faire hériter ses accès.
-- `docker-compose.client.yml` référence `${NEXTHOP_VERSION:-1.0.0}` : la valeur par défaut est mise à jour par `new-release.mjs` ; en publication manuelle, pensez à la changer.
+- `docker-compose.client.yml` référence `${NEXTHOP_VERSION:-1.0.0}` : changez cette valeur par défaut quand vous publiez une nouvelle version.
 
 ### 13.2 Mise en place chez un client, étape par étape
 
@@ -569,7 +537,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" -H "Accep
 
 2. **Compte de registre du client.** Créez un compte GitHub **dédié à ce client** (un par client : c'est ce qui permet de lui retirer l'accès seul). Ajoutez-le en **lecture** sur les deux paquets : github.com › Packages › `nexthop-backend` puis `nexthop-web` › Package settings › Manage access.
 3. **Jeton du client.** Connecté à ce compte, créez un jeton (classic) avec le **seul** scope `read:packages` et une **expiration** (par exemple un an). Gardez compte et jeton dans votre gestionnaire de mots de passe : ils sont à vous tant que vous ne les remettez pas (phase D).
-4. **Dossier de livraison.** (L'agent de mise à jour facultatif, dossier `updater/`, s'installe à part à la phase D : `updater/install.sh`.) Rassemblez, sur une clé de confiance ou dans un transfert chiffré, **quatre fichiers et rien d'autre** : `docker-compose.client.yml` **renommé** `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`. Aucun secret, aucun `.env` rempli, aucun code source.
+4. **Dossier de livraison.** Rassemblez, sur une clé de confiance ou dans un transfert chiffré, **quatre fichiers et rien d'autre** : `docker-compose.client.yml` **renommé** `docker-compose.yml`, `Caddyfile`, `.env.example`, `backup.sh`. Aucun secret, aucun `.env` rempli, aucun code source.
 
 #### Phase B — Prérequis à obtenir du client **[CLIENT, avant l'intervention]**
 

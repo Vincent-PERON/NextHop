@@ -1,6 +1,6 @@
 import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
-import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle, phpipamImportThrottle, updateCheckThrottle, backupThrottle, applyUpdateThrottle, configCollectThrottle } from '#start/limiter'
+import { throttle, scanThrottle, smtpTestThrottle, authTestThrottle, externalLoginThrottle, phpipamImportThrottle, configCollectThrottle } from '#start/limiter'
 import { requires } from '#middleware/can_middleware'
 import { requireModule } from '#middleware/module_middleware'
 
@@ -82,12 +82,6 @@ router
             router.post('admin/config-sources/:id/preview', '#controllers/config_sources_controller.preview').use([requireModule('exploitation'), configCollectThrottle])
             router.post('admin/config-sources/:id/run', '#controllers/config_sources_controller.run').use([requireModule('exploitation'), configCollectThrottle])
             router.post('admin/config-sources/:id/rebase', '#controllers/config_sources_controller.rebase').use([requireModule('exploitation'), configCollectThrottle])
-            router.get('admin/updates', '#controllers/updates_controller.show')
-            router.post('admin/updates/check', '#controllers/updates_controller.check').use(updateCheckThrottle)
-            router.put('admin/updates/settings', '#controllers/updates_controller.settings')
-            router.get('admin/updates/progress', '#controllers/updates_controller.progress')
-            router.post('admin/updates/apply', '#controllers/updates_controller.apply').use(applyUpdateThrottle)
-            router.post('admin/updates/backup', '#controllers/updates_controller.backup').use(backupThrottle)
             router.resource('users', '#controllers/users_controller').apiOnly()
             router.resource('groups', '#controllers/groups_controller').apiOnly()
             router.resource('object-permissions', '#controllers/object_permissions_controller').apiOnly()
