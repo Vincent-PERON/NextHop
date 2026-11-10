@@ -108,7 +108,7 @@ const editFields: Field[] = [
   { key: 'is_pool', label: "Pool d'adresses", type: 'checkbox' },
   { key: 'resolve_dns', label: 'Résolution DNS inverse (scans)', type: 'checkbox' },
 ]
-const submitEdit = (payload: Record<string, any>) => api.put(`/subnets/${editing.value.id}`, payload)
+const submitEdit = (payload: Record<string, any>) => api.put(`/network/subnets/${editing.value.id}`, payload)
 function edited() {
   editing.value = null
   toast('Enregistré.')
@@ -118,7 +118,7 @@ function edited() {
 async function remove(row: any) {
   if (!(await confirmDialog('Supprimer le sous-réseau', `Supprimer ${row.cidr} et ses ${row.used ?? 0} adresse(s) ?`))) return
   try {
-    await api.del(`/subnets/${row.id}`)
+    await api.del(`/network/subnets/${row.id}`)
     toast('Sous-réseau supprimé.')
     load()
     emit('changed')
@@ -168,7 +168,7 @@ defineExpose({ reload: load, openCreate: () => (adding.value = true) })
             </tr>
             <tr v-else class="hover:bg-slate-50">
               <td class="td font-mono" :style="{ paddingLeft: 12 + r.depth * 22 + 'px' }">
-                <RouterLink :to="`/subnets/${r.row.id}`" class="text-brand-600 hover:underline">{{ r.row.cidr }}</RouterLink>
+                <RouterLink :to="`/network/subnets/${r.row.id}`" class="text-brand-600 hover:underline">{{ r.row.cidr }}</RouterLink>
                 <span v-if="r.row.is_pool" class="badge ml-2 bg-sky-100 text-sky-800">pool</span>
               </td>
               <td class="td">{{ r.row.name }}</td>

@@ -101,7 +101,7 @@ const editFields: Field[] = [
   vlanField,
   { key: 'is_pool', label: "Pool d'adresses", type: 'checkbox' },
   { key: 'resolve_dns', label: 'Résolution DNS inverse (scans)', type: 'checkbox' },
-  { key: 'scan_device_id', label: 'Équipement de découverte SNMP', type: 'select', optionsFrom: { resource: 'devices', label: (r) => r.name ?? `#${r.id}` }, help: "Équipement dont la table ARP sera lue (SNMP configuré sur l'équipement)" },
+  { key: 'scan_device_id', label: 'Équipement de découverte SNMP', type: 'select', optionsFrom: { resource: 'snmp-devices/options', label: (r) => `${r.name} (${r.host})` }, help: "Équipement dont la table ARP sera lue. À créer dans Administration › IPAM › Équipements de découverte SNMP." },
 ]
 
 async function remove() {
@@ -129,7 +129,7 @@ const usageAccent = (p: number) =>
     <PageHeader :title="subnet.cidr" :subtitle="[subnet.name, subnet.description].filter(Boolean).join(' — ')">
       <template #breadcrumb>
         <nav class="mb-2 flex flex-wrap items-center gap-1.5 text-sm text-slate-500" aria-label="Fil d'Ariane">
-          <RouterLink to="/subnets" class="text-slate-600 hover:text-slate-900" aria-label="Sous-réseaux"><House :size="16" /></RouterLink>
+          <RouterLink to="/network/subnets" class="text-slate-600 hover:text-slate-900" aria-label="Sous-réseaux"><House :size="16" /></RouterLink>
           <ChevronsRight :size="14" class="text-slate-400" />
           <RouterLink :to="`/sites/${subnet.site_id}`" class="hover:text-slate-900">{{ siteLabel(subnet.site) }}</RouterLink>
           <ChevronsRight :size="14" class="text-slate-400" /><span class="font-mono text-slate-700">{{ subnet.cidr }}</span>

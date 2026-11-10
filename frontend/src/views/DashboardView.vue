@@ -24,8 +24,8 @@ onMounted(async () => {
 const tiles = [
   { key: 'sites', label: 'Sites', to: '/admin/sites', admin: true, icon: MapPin },
   { key: 'site_groups', label: 'Groupes de sites', to: '/admin/sites', admin: true, icon: FolderTree },
-  { key: 'subnets', label: 'Sous-réseaux', to: '/subnets', icon: Network },
-  { key: 'ip_addresses', label: 'Adresses IP', to: '/subnets', icon: Hash },
+  { key: 'subnets', label: 'Sous-réseaux', to: '/network/subnets', icon: Network },
+  { key: 'ip_addresses', label: 'Adresses IP', to: '/network/subnets', icon: Hash },
   { key: 'racks', label: 'Baies', to: '/racks', icon: Server },
   { key: 'devices', label: 'Équipements', to: '/admin/racks/devices', admin: true, icon: Cpu },
 ]
@@ -59,7 +59,7 @@ const tiles = [
       <p v-if="!stats.top_subnets.length" class="p-6 text-sm text-slate-500">Aucune adresse enregistrée pour l'instant.</p>
       <ul class="divide-y divide-slate-100">
         <li v-for="s in stats.top_subnets" :key="s.id" class="grid grid-cols-1 items-center gap-1 px-6 py-3 sm:grid-cols-[14rem_1fr] sm:gap-3">
-          <RouterLink :to="`/subnets/${s.id}`" class="font-mono text-sm font-semibold text-slate-900 hover:underline">{{ s.cidr }} <span class="font-sans font-normal text-slate-500">{{ s.name }}</span></RouterLink>
+          <RouterLink :to="`/network/subnets/${s.id}`" class="font-mono text-sm font-semibold text-slate-900 hover:underline">{{ s.cidr }} <span class="font-sans font-normal text-slate-500">{{ s.name }}</span></RouterLink>
           <UsageBar :percent="s.percent" :label="`${s.used} • ${s.percent.toFixed(1)} %`" />
         </li>
       </ul>

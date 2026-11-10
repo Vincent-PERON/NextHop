@@ -23,8 +23,15 @@ export default class Device extends BaseModel {
   @column() declare serial: string | null
   @column() declare assetTag: string | null
   @column() declare managementIp: string | null
-  @column() declare snmpVersion: '1' | '2c' | null
+  @column() declare snmpVersion: '1' | '2c' | '3' | null
   @column({ serializeAs: null }) declare snmpCommunityEnc: string | null
+  // SNMP v3 (USM) : les clés sont chiffrées au repos et jamais sérialisées.
+  @column({ columnName: 'snmp_v3_username', serializeAs: 'snmp_v3_username' }) declare snmpV3Username: string | null
+  @column({ columnName: 'snmp_v3_level', serializeAs: 'snmp_v3_level' }) declare snmpV3Level: 'noAuthNoPriv' | 'authNoPriv' | 'authPriv' | null
+  @column({ columnName: 'snmp_v3_auth_protocol', serializeAs: 'snmp_v3_auth_protocol' }) declare snmpV3AuthProtocol: string | null
+  @column({ columnName: 'snmp_v3_auth_key_enc', serializeAs: null }) declare snmpV3AuthKeyEnc: string | null
+  @column({ columnName: 'snmp_v3_priv_protocol', serializeAs: 'snmp_v3_priv_protocol' }) declare snmpV3PrivProtocol: string | null
+  @column({ columnName: 'snmp_v3_priv_key_enc', serializeAs: null }) declare snmpV3PrivKeyEnc: string | null
   @column() declare description: string | null
   @column() declare comments: string | null
   @belongsTo(() => Manufacturer) declare manufacturer: BelongsTo<typeof Manufacturer>
@@ -37,5 +44,13 @@ export default class Device extends BaseModel {
 
   @computed() get hasSnmpCommunity() {
     return !!this.snmpCommunityEnc
+  }
+
+  @computed({ serializeAs: 'has_snmp_v3_auth_key' }) get hasSnmpV3AuthKey() {
+    return !!this.snmpV3AuthKeyEnc
+  }
+
+  @computed({ serializeAs: 'has_snmp_v3_priv_key' }) get hasSnmpV3PrivKey() {
+    return !!this.snmpV3PrivKeyEnc
   }
 }
