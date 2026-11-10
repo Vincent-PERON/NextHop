@@ -10,7 +10,6 @@ import Device from '#models/device'
 import DeviceConfigSource from '#models/device_config_source'
 import ModuleSetting from '#models/module_setting'
 import NetworkChange from '#models/network_change'
-import { setModuleLicenseCheck } from '#services/modules'
 import { runSource, setConfigTransports } from '#services/config_audit/collector'
 import { runDueSources } from '#services/config_audit/scheduler'
 import { CollectError } from '#services/config_audit/target'
@@ -28,7 +27,6 @@ const cisco = (extra: string[] = [], vlans = '10,20') =>
 test.group('collecte automatique des configurations', (group) => {
   group.each.setup(async () => {
     const rollback = await testUtils.db().withGlobalTransaction()
-    setModuleLicenseCheck(async (key) => key === 'exploitation')
     await db.from('module_settings').where('id', 1).delete()
     const row = new ModuleSetting()
     row.id = 1
@@ -36,7 +34,6 @@ test.group('collecte automatique des configurations', (group) => {
     await row.save()
     return async () => {
       setConfigTransports(null)
-      setModuleLicenseCheck(null)
       await rollback()
     }
   })

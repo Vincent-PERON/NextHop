@@ -30,7 +30,7 @@ export const appNav: NavSection[] = [
 export const adminNav: NavSection[] = [
   { title: 'Administration', items: [
     { label: 'Paramètres généraux', icon: SlidersHorizontal, superuser: true, children: [
-      { to: '/admin/auth', label: 'Connexion (LDAP / SSO)', icon: KeyRound, superuser: true, requiresLdapSso: true },
+      { to: '/admin/auth', label: 'Connexion (LDAP / SSO)', icon: KeyRound, superuser: true },
       { to: '/admin/email', label: 'Paramètres e-mails', icon: Mail, superuser: true },
     ] },
     { label: 'IPAM', icon: Network, superuser: true, children: [
@@ -64,14 +64,13 @@ export const adminNav: NavSection[] = [
       { to: '/admin/phpipam-import', label: 'Import phpIPAM', icon: Upload, superuser: true, moduleKey: 'phpipam_import' },
     ] },
     { to: '/admin/updates', label: 'Mises à jour', icon: CircleArrowUp, superuser: true },
-    { to: '/admin/license', label: 'Licence & Modules', icon: BadgeCheck, superuser: true },
+    { to: '/admin/modules', label: 'Modules', icon: BadgeCheck, superuser: true },
   ] },
 ]
 
-interface Gate { can: (a: string, t: string) => boolean; isSuperuser: boolean; enabledModules?: Partial<Record<ModuleKey, boolean>>; ldapSsoLicensed?: boolean }
+interface Gate { can: (a: string, t: string) => boolean; isSuperuser: boolean; enabledModules?: Partial<Record<ModuleKey, boolean>> }
 const allowed = (n: { perms?: Requirement[]; superuser?: boolean; moduleKey?: ModuleKey; requiresLdapSso?: boolean }, auth: Gate) => {
   if (n.moduleKey && !(auth.enabledModules?.[n.moduleKey] ?? true)) return false
-  if (n.requiresLdapSso && !(auth.ldapSsoLicensed ?? true)) return false
   return n.superuser ? auth.isSuperuser : (n.perms ?? []).every(([a, t]) => auth.can(a, t))
 }
 

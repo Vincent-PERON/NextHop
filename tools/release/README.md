@@ -5,8 +5,7 @@ fichier non signé, modifié, signé par une autre clé, expiré ou plus ancien 
 notification. Quiconque contrôle l'adresse du fichier ne peut donc pas faire afficher de fausses versions ou de faux liens.
 
 Ces scripts ne contiennent aucune clé. **La clé privée vit hors de ce dépôt** (sur la machine de l'éditeur, sauvegardée hors ligne) ;
-seule la clé **publique** est dans l'application (`backend/app/services/release_keys.ts`). La paire est **distincte** de celle des
-licences (`../nexthop-license-tool`) : la compromission de l'une n'affecte pas l'autre.
+seule la clé **publique** est dans l'application (`backend/app/services/release_keys.ts`).
 
 ## Publication automatique (chemin normal)
 

@@ -19,7 +19,7 @@ const route = useRoute()
 const isAdmin = computed(() => route.path.startsWith('/admin'))
 
 // Menus filtrés selon les droits : on ne montre que ce que le serveur laissera ouvrir
-const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser, enabledModules: modules.enabledModules, ldapSsoLicensed: modules.ldapSsoLicensed, modulesLicensed: modules.licensed }))
+const gate = computed(() => ({ can: auth.can, isSuperuser: auth.isSuperuser, enabledModules: modules.enabledModules }))
 const nav = computed(() => visibleNav(isAdmin.value ? adminNav : appNav, gate.value))
 const adminEntry = computed(() => (gate.value.isSuperuser ? '/admin' : null))
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
@@ -126,6 +126,9 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
       <div class="px-3 pb-5">
         <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-admin w-full justify-center"><Settings :size="18" /> Administration<span v-if="updates.update" class="h-2 w-2 rounded-full bg-white" aria-label="Mise à jour disponible" role="img" /></RouterLink>
         <RouterLink v-else-if="isAdmin" to="/" class="btn-secondary w-full justify-center"><ArrowLeft :size="18" /> Retour à l'application</RouterLink>
+        <p class="mt-3 text-center text-xs text-slate-500">
+          <a href="https://github.com/Vincent-PERON/NextHop" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-700">Code source</a> · AGPL-3.0
+        </p>
       </div>
     </aside>
 

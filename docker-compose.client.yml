@@ -4,7 +4,7 @@
 #   cp .env.example .env && (renseigner .env) && docker compose up -d
 # Version : NEXTHOP_VERSION dans .env (1.0.0 par défaut) ; mise à jour = changer la valeur, puis
 #   docker compose pull && docker compose up -d
-# Les images sont publiées pour linux/amd64 uniquement (le bytecode de licence dépend de l'architecture).
+# Les images sont publiées pour linux/amd64 uniquement.
 name: NextHop
 
 services:

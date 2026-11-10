@@ -10,7 +10,6 @@ import EquipmentKind from '#models/equipment_kind'
 import Device from '#models/device'
 import ModuleSetting from '#models/module_setting'
 import NetworkChange from '#models/network_change'
-import { setModuleLicenseCheck } from '#services/modules'
 
 const PASSWORD = 'Un-mot-de-passe-solide-1'
 const PLAN = 'Rebasculer la route par défaut vers WAN1 : `config router static / edit 1 / set device wan1`.'
@@ -19,15 +18,12 @@ test.group('exploitation — registre des modifications réseau', (group) => {
   let rollback: () => Promise<void>
   group.each.setup(async () => {
     rollback = await testUtils.db().withGlobalTransaction()
-    // licence et interrupteur du module : simulés (une licence signée ne se fabrique pas dans un test)
-    setModuleLicenseCheck(async (key) => key === 'exploitation')
     await db.from('module_settings').where('id', 1).delete()
     const row = new ModuleSetting()
     row.id = 1
     row.exploitationEnabled = true
     await row.save()
     return async () => {
-      setModuleLicenseCheck(null)
       await rollback()
     }
   })
@@ -57,16 +53,12 @@ test.group('exploitation — registre des modifications réseau', (group) => {
   const post = (client: any, user: User, payload: object) => client.post('/api/network-changes').json(payload).loginAs(user).withCsrfToken()
   const status = (client: any, user: User, id: number, payload: object) => client.post(`/api/network-changes/${id}/status`).json(payload).loginAs(user).withCsrfToken()
 
-  test('module désactivé ou sans licence : tout est refusé, même pour un super-utilisateur', async ({ client }) => {
+  test('module désactivé : tout est refusé, même pour un super-utilisateur', async ({ client }) => {
     const admin = await mkUser(true)
     ;(await client.get('/api/network-changes').loginAs(admin)).assertStatus(200)
     await db.from('module_settings').where('id', 1).update({ exploitation_enabled: false })
     ;(await client.get('/api/network-changes').loginAs(admin)).assertStatus(403)
     ;(await post(client, admin, body())).assertStatus(403)
-    await db.from('module_settings').where('id', 1).update({ exploitation_enabled: true })
-    setModuleLicenseCheck(async () => false)
-    ;(await client.get('/api/network-changes').loginAs(admin)).assertStatus(403)
-    ;(await client.get('/api/network-incidents').loginAs(admin)).assertStatus(403)
   })
 
   test('la consultation n\'est pas accordée d\'office : sans autorisation 403, avec « view » seulement lecture', async ({ client }) => {

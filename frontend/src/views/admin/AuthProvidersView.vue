@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CheckCircle2, Copy, TriangleAlert, XCircle } from 'lucide-vue-next'
+import { CheckCircle2, Copy, XCircle } from 'lucide-vue-next'
 import { api, ApiError, listAll } from '@/api/client'
 import { toast } from '@/composables/useUi'
 import PageHeader from '@/components/PageHeader.vue'
@@ -10,7 +10,6 @@ import FormRow from '@/components/FormRow.vue'
 type Type = 'ldap' | 'microsoft' | 'google'
 interface Provider {
   type: Type
-  licensed: boolean
   configured: boolean
   enabled: boolean
   label: string
@@ -139,11 +138,6 @@ async function copy(text: string) {
 
 <template>
   <PageHeader title="Connexion externe (LDAP / SSO)" subtitle="Permet de se connecter avec un annuaire LDAP, un compte Microsoft ou un compte Google Workspace." />
-
-  <p v-if="p && !p.licensed" class="mb-4 flex items-start gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-    <TriangleAlert :size="16" class="mt-0.5 shrink-0" />
-    <span>Aucune licence valide : la connexion LDAP/SSO reste inactive, même si elle est configurée. <RouterLink to="/admin/license" class="font-semibold underline">Gérer la licence</RouterLink>.</span>
-  </p>
 
   <p class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
     La connexion par e-mail et mot de passe locale reste toujours disponible (accès de secours). Un compte créé automatiquement est un

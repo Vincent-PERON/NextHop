@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // Génère UNE FOIS la paire de clés Ed25519 qui signe les manifestes de mise à jour NextHop.
-// Paire distincte de celle des licences (../nexthop-license-tool) : la compromission de l'une n'affecte pas l'autre.
 //
 //   node tools/release/generate-keypair.mjs <dossier-hors-dépôt> [identifiant-de-clé]
 //

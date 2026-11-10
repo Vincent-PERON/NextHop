@@ -66,9 +66,6 @@ router
             router.post('admin/rack-inspection-schedules/:id/create-now', [RackInspectionSchedulesController, 'createNow'])
             router.get('admin/rack-inspection-report-settings', '#controllers/rack_inspection_report_settings_controller.show')
             router.put('admin/rack-inspection-report-settings', '#controllers/rack_inspection_report_settings_controller.update')
-            router.get('admin/license', '#controllers/license_controller.show')
-            router.post('admin/license', '#controllers/license_controller.activate')
-            router.delete('admin/license', '#controllers/license_controller.remove')
             // Exploitation : sources de configuration des équipements (identifiants d'accès au réseau → super-utilisateurs)
             router.get('admin/config-sources/drivers', '#controllers/config_sources_controller.drivers').use(requireModule('exploitation'))
             router.get('admin/config-sources', '#controllers/config_sources_controller.index').use(requireModule('exploitation'))
@@ -97,7 +94,7 @@ router
         router.resource('pabx-circuits', '#controllers/pabx_circuits_controller').apiOnly().use('*', requireModule('pabx_circuit'))
         router.resource('fiber-circuits', '#controllers/fiber_circuits_controller').apiOnly().use('*', requireModule('fiber_circuit'))
 
-        // --- Ronde des baies (module sous licence dédiée `rack_inspection`)
+        // --- Ronde des baies (module)
         router.resource('rack-inspection-checklist-items', '#controllers/rack_inspection_checklist_items_controller').apiOnly().use('*', requireModule('rack_inspection'))
         router.get('rack-inspection-rounds', [RackInspectionRoundsController, 'index']).use([requires(['view', 'rack_inspection_round']), requireModule('rack_inspection')])
         router.get('rack-inspection-rounds/:id', [RackInspectionRoundsController, 'show']).use([requires(['view', 'rack_inspection_round']), requireModule('rack_inspection')])
@@ -110,7 +107,7 @@ router
         router.post('rack-inspection-rounds/:id/complete', [RackInspectionRoundsController, 'complete']).use([requires(['change', 'rack_inspection_round']), requireModule('rack_inspection'), smtpTestThrottle])
         router.post('rack-inspection-rounds/:id/resend-report', [RackInspectionRoundsController, 'resendReport']).use([requires(['change', 'rack_inspection_round']), requireModule('rack_inspection'), smtpTestThrottle])
         router.get('rack-inspection-rounds/:id/report.pdf', [RackInspectionRoundsController, 'report']).use([requires(['view', 'rack_inspection_round']), requireModule('rack_inspection')])
-        // --- Exploitation (module sous licence dédiée `exploitation`) : registre des modifications réseau et incidents
+        // --- Exploitation (module) : registre des modifications réseau et incidents
         router.resource('network-changes', '#controllers/network_changes_controller').apiOnly().use('*', requireModule('exploitation'))
         router.post('network-changes/:id/status', [NetworkChangesController, 'setStatus']).use([requires(['change', 'network_change']), requireModule('exploitation')])
         router.post('network-changes/:id/review', [NetworkChangesController, 'review']).use([requires(['change', 'network_change']), requireModule('exploitation')])
