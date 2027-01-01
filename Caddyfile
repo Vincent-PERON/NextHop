@@ -1,8 +1,24 @@
-# Reverse proxy NextHop : HTTPS automatique (Let's Encrypt par défaut), interface statique, relais de /api vers l'API.
+# Serveur web NextHop : HTTPS automatique (Let's Encrypt par défaut), interface statique, relais de /api vers l'API.
+#
+# Derrière un reverse proxy externe (BunkerWeb, Nginx, Apache…) : ce conteneur reste l'application (il sert l'interface et
+# relaie /api), mais le proxy externe gère le HTTPS. Réglages dans .env (SITE_ADDRESS, BIND_ADDRESS, TRUSTED_PROXY_RANGES) :
+# voir deploiment.md §13.
 {
-	email {$ACME_EMAIL}
+	email {$ACME_EMAIL:nexthop@localhost}
 	# pas de télémétrie ni d'API d'administration exposée
 	admin off
+
+	# Proxys dont on croit l'en-tête X-Forwarded-For (plages CIDR séparées par des espaces, variable TRUSTED_PROXY_RANGES).
+	# Par défaut seul le bouclage : en accès direct, un visiteur ne peut donc pas usurper son adresse IP. Derrière un reverse
+	# proxy externe, indiquez ses adresses : sans cela, tous les utilisateurs partageraient l'IP du proxy (limitation des
+	# tentatives de connexion, des scans et journal d'audit faussés).
+	servers {
+		trusted_proxies static {$TRUSTED_PROXY_RANGES:127.0.0.1/32}
+		client_ip_headers X-Forwarded-For
+		# lecture de droite à gauche : on retient la première adresse qui n'est pas un proxy de confiance, pas celle de gauche
+		# (qu'un client peut forger en envoyant lui-même un X-Forwarded-For que le proxy complète)
+		trusted_proxies_strict
+	}
 
 	# --- PKI interne, option B : autorité qui parle ACME (step-ca, HashiCorp Vault PKI, ADCS + plugin
 	# ACME…) à la place de Let's Encrypt. Décommentez et adaptez ; `acme_ca_root` n'est nécessaire que
@@ -13,7 +29,9 @@
 	# acme_ca_root /certs/ca-interne.pem
 }
 
-{$DOMAIN} {
+# SITE_ADDRESS vaut DOMAIN par défaut (HTTPS automatique). Derrière un reverse proxy externe, on la fixe à « :80 » dans .env :
+# le conteneur sert alors en HTTP simple et n'essaie pas d'obtenir de certificat.
+{$SITE_ADDRESS} {
 	encode zstd gzip
 
 	# --- PKI interne, option A (la plus courante) : certificat déjà émis par votre PKI interne
@@ -38,8 +56,10 @@
 			max_size 2MB
 		}
 		reverse_proxy backend:3333 {
-			# l'IP réelle du client (X-Forwarded-For est posé par Caddy, qui ignore celui envoyé par le client)
-			header_up X-Real-IP {remote_host}
+			# l'IP réelle du client, transmise seule : celle du visiteur (ou, derrière un proxy de confiance, celle
+			# rapportée par ce proxy), jamais un en-tête forgé par un client non fiable
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-For {client_ip}
 			transport http {
 				dial_timeout 5s
 				response_header_timeout 60s
