@@ -120,7 +120,7 @@ const initials = computed(() => displayName.value.slice(0, 2).toUpperCase())
         <RouterLink v-if="!isAdmin && adminEntry" :to="adminEntry" class="btn-admin w-full justify-center"><Settings :size="18" /> Administration</RouterLink>
         <RouterLink v-else-if="isAdmin" to="/" class="btn-secondary w-full justify-center"><ArrowLeft :size="18" /> Retour à l'application</RouterLink>
         <p class="mt-3 text-center text-xs text-slate-500">
-          <a href="https://github.com/Vincent-PERON/NextHop" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-700">Code source</a> · AGPL-3.0
+          <a href="https://github.com/cyber-one-fr/NextHop" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-700">Code source</a> · AGPL-3.0
         </p>
       </div>
     </aside>
