@@ -4,8 +4,15 @@
 équipements, circuits PABX et liaisons fibre). Il se déploie avec Docker Compose : **Caddy** (HTTPS automatique) +
 API + **MariaDB**.
 
+NextHop est un **logiciel libre et entièrement gratuit**, distribué sous licence **GNU AGPL 3.0 ou ultérieure** : aucune
+licence à acheter, aucune clé à activer, toutes les fonctions (dont la connexion LDAP / SSO et les modules optionnels) sont
+disponibles dès l'installation. Voir [Licence](#licence).
+
 - [Essayer l'application (Docker, en local)](#essayer-lapplication-docker-en-local)
 - [Première connexion](#première-connexion)
+- [Mettre à jour](#mettre-à-jour)
+- [Licence](#licence)
+- [Contribuer](#contribuer)
 
 Mise en production (prérequis, certificats HTTPS et PKI interne, pare-feu, sauvegardes, mises à jour, dépannage) : **[deploiment.md](deploiment.md)**.
 
@@ -14,6 +21,7 @@ Mise en production (prérequis, certificats HTTPS et PKI interne, pare-feu, sauv
 Fait tourner toute la pile (interface, API, base) en local, sans nom de domaine ni certificat public.
 
 ```bash
+git clone https://github.com/Vincent-PERON/NextHop.git && cd NextHop
 cp .env.example .env
 # éditer .env : laisser DOMAIN=localhost, renseigner APP_KEY (openssl rand -hex 32), les mots de passe MariaDB
 # (openssl rand -hex 24) et ADMIN_INITIAL_PASSWORD (12 caractères minimum)
@@ -71,6 +79,37 @@ docker compose exec -e ADMIN_RESET=1 backend node ace db:seed --files database/s
 Le premier super-utilisateur retrouve alors les identifiants du `.env`, avec changement obligatoire à la prochaine connexion. Sans
 `ADMIN_RESET=1`, la commande ne fait rien.
 
----
+## Mettre à jour
 
-NextHop est un logiciel libre sous licence **GNU AGPL 3.0 ou ultérieure** (voir [`LICENSE`](LICENSE)).
+NextHop s'installe depuis son code source : les images Docker sont construites sur votre machine. Pour passer à une nouvelle
+version, **sauvegardez la base** (`./backup.sh`), puis :
+
+```bash
+git pull --ff-only
+docker compose up -d --build     # les migrations de base de données s'appliquent automatiquement
+```
+
+Détails (sauvegardes, retour arrière, images de base, dépannage) : **[deploiment.md](deploiment.md)**.
+
+## Modules optionnels
+
+Certaines fonctions sont des modules, désactivés par défaut et activables par un super-utilisateur dans
+**Administration › Modules** : équipements PABX, liaisons fibre, import phpIPAM, ronde des baies, exploitation (registre des
+modifications réseau). Ils sont tous gratuits : l'interrupteur sert seulement à masquer ce dont vous n'avez pas besoin.
+
+## Licence
+
+NextHop est un logiciel libre sous licence **GNU Affero General Public License v3.0 ou ultérieure** (AGPL-3.0-or-later) : le
+texte complet est dans [`LICENSE`](LICENSE). Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris à des
+fins commerciales, gratuitement.
+
+En contrepartie, si vous mettez à disposition d'utilisateurs une **version modifiée** de NextHop, y compris sous forme de
+**service en ligne**, vous devez leur en fournir le **code source** sous la même licence. L'interface affiche pour cela un lien
+« Code source » vers ce dépôt ; si vous en publiez une version modifiée, faites-le pointer vers vos sources.
+
+## Contribuer
+
+Les contributions (corrections, fonctions, traductions, documentation) sont les bienvenues par *pull request* sur
+[GitHub](https://github.com/Vincent-PERON/NextHop). Elles sont distribuées sous la même licence AGPL 3.0 ou ultérieure.
+Avant de proposer une modification, lancez les tests de l'API (`npm test` dans `backend/`) et la vérification de types
+(`npm run typecheck` dans `backend/` et dans `frontend/`).

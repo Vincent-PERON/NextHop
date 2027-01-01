@@ -21,7 +21,7 @@ export async function claim(id: number): Promise<boolean> {
   return Number(Array.isArray(res) ? res[0] : res) > 0
 }
 
-/** Lance les collectes arrivées à échéance (module activé ET licencié, source activée). */
+/** Lance les collectes arrivées à échéance (module activé, source activée). */
 export async function runDueSources(): Promise<number> {
   if (!(await isModuleEnabled('exploitation'))) return 0
   const now = DateTime.now().toSQL({ includeOffset: false })!

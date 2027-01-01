@@ -1,5 +1,5 @@
 # NextHop — pile complète : Caddy (HTTPS) + API AdonisJS + MariaDB.
-# Sert à la fois pour un essai/test local (DOMAIN=localhost, voir README.md « Tester l'application ») et pour
+# Sert à la fois pour un essai/test local (DOMAIN=localhost, voir README.md « Essayer l'application ») et pour
 # la production (voir deploiment.md). `docker-compose.override.yml`, chargé automatiquement par `docker compose`,
 # publie en plus le port MariaDB sur 127.0.0.1 pour l'essai local / le développement natif ; il n'est pas chargé
 # avec `docker compose -f docker-compose.yml ...` (utiliser cette forme explicite en production).
