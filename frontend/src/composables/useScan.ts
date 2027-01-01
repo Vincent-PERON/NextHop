@@ -2,13 +2,14 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { api, ApiError } from '@/api/client'
 import { toast } from '@/composables/useUi'
 
-export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp'
+export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp' | 'ping_snmp'
 
 export const scanTypeLabels: Record<string, string> = {
   status: "Scan d'état",
   ping: 'Découverte (ping)',
   nmap: 'Découverte (nmap)',
   snmp: 'Découverte (SNMP)',
+  ping_snmp: 'Découverte (ping + ARP SNMP)',
 }
 
 const ACTIVE = ['pending', 'running']
@@ -68,9 +69,9 @@ export function useScan(subnetId: () => number | string, onFinished: () => void)
     receivedAt.value = Date.now()
     if (active.value) startPoll(id)
   }
-  async function start(type: ScanType) {
+  async function start(type: ScanType, autoApply = false) {
     try {
-      const scan = await api.post(`/subnets/${subnetId()}/scans`, { type })
+      const scan = await api.post(`/subnets/${subnetId()}/scans`, autoApply ? { type, auto_apply: true } : { type })
       current.value = { ...scan, elapsed_seconds: 0, processed: 0 }
       receivedAt.value = Date.now()
       startPoll(scan.id)

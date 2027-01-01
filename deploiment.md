@@ -311,6 +311,8 @@ Les scans (état, découverte ping / nmap / SNMP) partent **du conteneur `backen
 
 Ne scannez que des réseaux qui vous appartiennent ou pour lesquels vous avez une autorisation écrite.
 
+Méthodes, droits (`scan`, `scan_advanced`), ajout automatique des hôtes et protection anti-flood (plafonds réglables dans `.env`) : voir **[scans.md](scans.md)**.
+
 ---
 
 ## 9. Sécurité

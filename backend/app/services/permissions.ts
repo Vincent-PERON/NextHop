@@ -41,10 +41,11 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     label: 'Sous-réseau',
     group: 'IPAM',
     baseline: true,
-    grantable: ['add', 'change', 'delete', 'scan'],
+    grantable: ['add', 'change', 'delete', 'scan', 'scan_advanced'],
     constraintFields: ['id', 'site_id', 'vlan_id', 'version'],
     extraActions: [
-      { key: 'scan', label: 'Scanner (scan d’état et de découverte, import des hôtes)' },
+      { key: 'scan', label: 'Scanner par ping ICMP (scan d’état et découverte ping, import des hôtes)' },
+      { key: 'scan_advanced', label: 'Scans avancés (nmap, SNMP, ping + ARP SNMP) — peuvent charger le réseau' },
     ],
   },
   { key: 'ip_address', label: 'Adresse IP', group: 'IPAM', baseline: true, grantable: ['add', 'change', 'delete'], constraintFields: ['id', 'subnet_id', 'state', 'device_id'] },

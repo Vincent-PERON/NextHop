@@ -101,7 +101,7 @@ const editFields: Field[] = [
   vlanField,
   { key: 'is_pool', label: "Pool d'adresses", type: 'checkbox' },
   { key: 'resolve_dns', label: 'Résolution DNS inverse (scans)', type: 'checkbox' },
-  { key: 'scan_device_id', label: 'Équipement de découverte SNMP', type: 'select', optionsFrom: { resource: 'snmp-devices/options', label: (r) => `${r.name} (${r.host})` }, help: "Équipement dont la table ARP sera lue. À créer dans Administration › IPAM › Équipements de découverte SNMP." },
+  { key: 'scan_device_id', label: 'Équipement de découverte SNMP (porteur de l\'interface VLAN)', type: 'select', optionsFrom: { resource: 'snmp-devices/options', label: (r) => `${r.name} (${r.host})` }, help: "Équipement dont la table ARP sera lue. À créer dans Administration › IPAM › Équipements de découverte SNMP." },
 ]
 
 async function remove() {
@@ -135,7 +135,7 @@ const usageAccent = (p: number) =>
           <ChevronsRight :size="14" class="text-slate-400" /><span class="font-mono text-slate-700">{{ subnet.cidr }}</span>
         </nav>
       </template>
-      <ScanMenu v-if="auth.can('scan', 'subnet')" :busy="scan.active.value" :ipv6="subnet.version === 6" @start="scan.start" @history="scan.loadHistory().then(() => (showHistory = true))" />
+      <ScanMenu v-if="auth.can('scan', 'subnet')" :busy="scan.active.value" :ipv6="subnet.version === 6" :can-add="auth.can('add', 'ip_address')" :can-advanced="auth.can('scan_advanced', 'subnet')" @start="scan.start" @history="scan.loadHistory().then(() => (showHistory = true))" />
       <button v-if="auth.can('view', 'ip_address')" class="btn-default" @click="excel = true"><FileSpreadsheet :size="14" /> Import / Export</button>
       <button v-if="auth.can('change', 'subnet')" class="btn-default" @click="editing = true"><Pencil :size="14" /> Modifier</button>
       <button v-if="auth.can('delete', 'subnet')" class="btn-danger" @click="remove"><Trash2 :size="14" /> Supprimer</button>

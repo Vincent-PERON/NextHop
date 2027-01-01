@@ -27,6 +27,7 @@ test.group('scan service', (group) => {
     const v4 = await setup('192.0.2.0/29')
     await assert.rejects(() => planScan(v4, 'status'), /Aucune adresse enregistrée/)
     await assert.rejects(() => planScan(v4, 'snmp'), /équipement de découverte/)
+    await assert.rejects(() => planScan(v4, 'ping_snmp'), /équipement de découverte/)
   })
 
   test('planScan estime le total et une durée', async ({ assert }) => {

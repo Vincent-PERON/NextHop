@@ -2,7 +2,7 @@ import limiter from '@adonisjs/limiter/services/main'
 import env from '#start/env'
 
 export const throttle = limiter.define('global', (ctx) =>
-  limiter.allowRequests(600).every('1 minute').usingKey(`ip_${ctx.request.ip()}`)
+  limiter.allowRequests(env.get('GLOBAL_RATE_LIMIT', 600)).every('1 minute').usingKey(`ip_${ctx.request.ip()}`)
 )
 
 export const scanThrottle = limiter.define('scan', (ctx) =>

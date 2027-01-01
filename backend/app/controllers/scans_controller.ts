@@ -2,40 +2,60 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { DateTime } from 'luxon'
 import Scan from '#models/scan'
 import Subnet from '#models/subnet'
-import IpAddress from '#models/ip_address'
 import { scanValidator, applyScanValidator } from '#validators/ipam'
 import { planScan, runScan, UserFacingError, type ScanHit } from '#services/scan_service'
 import { conflict, unprocessable } from '#exceptions/unprocessable'
 import { audit } from '#services/audit'
-import { parseIp } from '#services/ip'
-import { assertPermits, authorize, findScoped } from '#services/access'
+import { accessFor, assertPermits, authorize, findScoped } from '#services/access'
+import { importHits } from '#services/scan_import'
+import { assertScanAllowed, isAdvancedScan, withScanStartLock } from '#services/scan_limits'
 
 export default class ScansController {
   async start(ctx: HttpContext) {
-    const subnet = await findScoped(ctx, Subnet, 'subnet', 'scan', ctx.params.id)
-    const { type } = await ctx.request.validateUsing(scanValidator)
+    const { type, auto_apply: autoApplyWanted } = await ctx.request.validateUsing(scanValidator)
+    // Ping ICMP : droit « scan ». Méthodes avancées (nmap, SNMP) : droit dédié « scan_advanced », en plus de « scan ».
+    const subnet = await findScoped(ctx, Subnet, 'subnet', isAdvancedScan(type) ? 'scan_advanced' : 'scan', ctx.params.id)
 
-    const active = await Scan.query()
-      .where('subnet_id', subnet.id)
-      .whereIn('status', ['pending', 'running'])
-      .where('created_at', '>', DateTime.now().minus({ minutes: 30 }).toSQL({ includeOffset: false })!)
-      .first()
-    if (active) return conflict('Un scan est déjà en cours pour ce sous-réseau.')
-
-    let plan: { total: number; estimatedSeconds: number }
-    try {
-      plan = await planScan(subnet, type)
-    } catch (e) {
-      if (e instanceof UserFacingError) return unprocessable(e.message)
-      throw e
+    // Ajout automatique : exige le droit d'ajouter des adresses dans ce sous-réseau, vérifié dès le lancement
+    let autoApply = false
+    let autoFill = false
+    if (autoApplyWanted && type !== 'status') {
+      const grant = await authorize(ctx, 'add', 'ip_address')
+      const imported: Record<string, unknown> = { subnet_id: subnet.id, state: 'active', device_id: null }
+      assertPermits(grant, 'ip_address', (c) => imported[c])
+      autoApply = true
+      // compléter les MAC / noms vides des adresses existantes demande en plus le droit de les modifier
+      autoFill = (await accessFor(ctx)).can('change', 'ip_address')
     }
-    const scan = await Scan.create({
-      subnetId: subnet.id,
-      type,
-      status: 'pending',
-      total: plan.total,
-      estimatedSeconds: plan.estimatedSeconds,
-      userId: ctx.auth.user!.id,
+
+    const user = ctx.auth.user!
+    const scan = await withScanStartLock(async () => {
+      const active = await Scan.query()
+        .where('subnet_id', subnet.id)
+        .whereIn('status', ['pending', 'running'])
+        .where('created_at', '>', DateTime.now().minus({ minutes: 30 }).toSQL({ includeOffset: false })!)
+        .first()
+      if (active) return conflict('Un scan est déjà en cours pour ce sous-réseau.')
+
+      let plan: { total: number; estimatedSeconds: number }
+      try {
+        plan = await planScan(subnet, type)
+      } catch (e) {
+        if (e instanceof UserFacingError) return unprocessable(e.message)
+        throw e
+      }
+      // plafonds anti-flood (scans simultanés, par utilisateur, par heure, délai par sous-réseau)
+      await assertScanAllowed({ userId: user.id, isSuperuser: user.isSuperuser, subnetId: subnet.id })
+      return Scan.create({
+        subnetId: subnet.id,
+        type,
+        status: 'pending',
+        total: plan.total,
+        estimatedSeconds: plan.estimatedSeconds,
+        userId: user.id,
+        autoApply,
+        autoFill,
+      })
     })
     await audit(ctx, 'scan', 'subnet', subnet.id, { type })
     // Exécution asynchrone en arrière-plan ; le client interroge GET /scans/:id
@@ -48,7 +68,7 @@ export default class ScansController {
     const subnet = await findScoped(ctx, Subnet, 'subnet', 'view', ctx.params.id)
     return Scan.query()
       .where('subnet_id', subnet.id)
-      .select('id', 'type', 'status', 'phase', 'total', 'alive', 'processed', 'estimated_seconds', 'error', 'started_at', 'finished_at', 'created_at')
+      .select('id', 'type', 'status', 'phase', 'total', 'alive', 'processed', 'estimated_seconds', 'auto_apply', 'imported_count', 'completed_count', 'error', 'started_at', 'finished_at', 'created_at')
       .orderBy('id', 'desc')
       .limit(20)
   }
@@ -76,32 +96,16 @@ export default class ScansController {
     const imported: Record<string, unknown> = { subnet_id: subnet.id, state: 'active', device_id: null }
     assertPermits(ipGrant, 'ip_address', (c) => imported[c])
 
-    let created = 0
-    for (const h of hits) {
-      const p = parseIp(h.ip)!
-      const exists = await IpAddress.query().where('subnet_id', subnet.id).where('address', p.value.toString()).first()
-      if (exists) continue
-      const ipRow = await IpAddress.create({
-        subnetId: subnet.id,
-        address: p.value,
-        hostname: h.hostname ?? null,
-        mac: h.mac ?? null,
-        state: 'active',
-        description: `Découvert (${scan.type})`,
-        lastSeen: DateTime.now(),
-      })
-      await audit(
-        ctx,
-        'create',
-        'ip_address',
-        ipRow.id,
-        { label: h.ip, values: { ip: h.ip, hostname: h.hostname ?? null, mac: h.mac ?? null, state: 'active', source: `scan #${scan.id} (${scan.type})` } },
-        subnet.id
-      )
-      created++
-    }
+    const { created, handled } = await importHits(scan, subnet, hits, {
+      access: await accessFor(ctx),
+      fill: false,
+      only: wanted,
+      audit: async (action, id, changes) => {
+        await audit(ctx, action, 'ip_address', id, changes, subnet.id)
+      },
+    })
     // Les hôtes traités passent en « déjà enregistrés » dans les résultats du scan
-    const done = new Set(hits.map((h) => h.ip))
+    const done = handled
     scan.results = ((scan.results as ScanHit[] | null) ?? []).map((h) => (done.has(h.ip) ? { ...h, known: true } : h))
     await scan.save()
     return { created }

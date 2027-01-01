@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { readFile } from 'node:fs/promises'
 import { reverse } from 'node:dns/promises'
 import { DateTime } from 'luxon'
 import snmp from 'net-snmp'
@@ -10,11 +11,15 @@ import Scan from '#models/scan'
 import Subnet from '#models/subnet'
 import SnmpDevice from '#models/snmp_device'
 import IpAddress from '#models/ip_address'
+import AuditLog from '#models/audit_log'
+import User from '#models/user'
+import { loadAccess } from '#services/access'
+import { importHits } from '#services/scan_import'
 import { formatIp, usableRange, parseIp } from '#services/ip'
 
 const exec = promisify(execFile)
 
-export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp'
+export type ScanType = 'status' | 'ping' | 'nmap' | 'snmp' | 'ping_snmp'
 
 export interface ScanHit {
   ip: string
@@ -85,8 +90,8 @@ export type SnmpTarget =
 
 const SNMP_LEVELS = { noAuthNoPriv: snmp.SecurityLevel.noAuthNoPriv, authNoPriv: snmp.SecurityLevel.authNoPriv, authPriv: snmp.SecurityLevel.authPriv } as const
 
-export function createSnmpSession(target: SnmpTarget) {
-  const options = { timeout: 3000, retries: 1 }
+export function createSnmpSession(target: SnmpTarget, port = 161) {
+  const options = { port, timeout: 3000, retries: 1 }
   if (target.version !== '3') {
     return snmp.createSession(target.host, target.community, { ...options, version: target.version === '1' ? snmp.Version1 : snmp.Version2c })
   }
@@ -102,27 +107,116 @@ export function createSnmpSession(target: SnmpTarget) {
   return snmp.createV3Session(target.host, user as any, { ...options, version: snmp.Version3 })
 }
 
-function snmpArpTable(target: SnmpTarget): Promise<Map<string, string>> {
+const MAC_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/
+
+function cleanMac(raw: string): string | null {
+  const mac = raw
+    .toLowerCase()
+    .split(':')
+    .map((o) => o.padStart(2, '0'))
+    .join(':')
+  return MAC_RE.test(mac) && mac !== '00:00:00:00:00:00' && mac !== 'ff:ff:ff:ff:ff:ff' ? mac : null
+}
+
+/**
+ * Table ARP du serveur (IP → MAC). Un ping ou un balayage nmap sans privilèges ne renvoie pas la MAC, mais le noyau
+ * l'apprend en contactant l'hôte sur le même réseau local : on la lit ensuite ici. Hôte hors du réseau local
+ * (routé, ou conteneur Docker en réseau « bridge ») : aucune entrée, la MAC reste vide.
+ */
+async function readArpTable(): Promise<Map<string, string>> {
+  const table = new Map<string, string>()
+  try {
+    if (process.platform === 'linux') {
+      const text = await readFile('/proc/net/arp', 'utf8')
+      for (const line of text.split('\n').slice(1)) {
+        const [ip, , flags, mac] = line.trim().split(/\s+/)
+        // drapeau 0x2 = entrée complète (voisin résolu)
+        if (!ip || !mac || !(parseInt(flags, 16) & 0x2)) continue
+        const clean = cleanMac(mac)
+        if (clean) table.set(ip, clean)
+      }
+    } else {
+      const { stdout } = await exec('arp', ['-an'], { timeout: 5000 })
+      for (const m of stdout.matchAll(/\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-f:]+)/gi)) {
+        const clean = cleanMac(m[2])
+        if (clean) table.set(m[1], clean)
+      }
+    }
+  } catch {
+    /* table ARP illisible (outil absent, droits) : on se contente des MAC déjà connues */
+  }
+  return table
+}
+
+/** Nom d'hôte par DNS inverse, avec délai maximal : un DNS lent ou muet ne bloque pas le scan. */
+async function reverseName(ip: string): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const names = await Promise.race([
+      reverse(ip),
+      new Promise<string[]>((resolve) => {
+        timer = setTimeout(() => resolve([]), 2500)
+      }),
+    ])
+    return names[0]?.replace(/\.$/, '') || null
+  } catch {
+    return null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+const ARP_TABLE_OID = '1.3.6.1.2.1.4.22.1' // ipNetToMediaTable (IP-MIB) : colonnes 2 = MAC, 4 = type (2 = invalide)
+
+function explainSnmpError(err: Error, host: string): UserFacingError {
+  if (/time(d)? ?out/i.test(err.message)) {
+    return new UserFacingError(
+      `Aucune réponse SNMP de ${host} : vérifiez l'IP de gestion, les identifiants SNMP et que cet équipement autorise le serveur NextHop (accès SNMP, règle de pare-feu).`
+    )
+  }
+  return new UserFacingError(`Erreur SNMP (${host}) : ${err.message}`)
+}
+
+/**
+ * Table ARP d'un équipement (pare-feu, cœur de réseau…) : IP → MAC. Les entrées invalides sont ignorées.
+ * Lue avec la table de l'équipement qui porte l'interface VLAN du sous-réseau : il connaît tous les hôtes de ses VLAN,
+ * y compris ceux qui ne sont pas sur le réseau local du serveur NextHop.
+ */
+export function snmpArpTable(target: SnmpTarget, port = 161): Promise<Map<string, string>> {
   return new Promise((resolve, reject) => {
-    const session = createSnmpSession(target)
-    const table = new Map<string, string>()
-    // ipNetToMediaPhysAddress : OID = base.ifIndex.a.b.c.d
+    let session: ReturnType<typeof createSnmpSession>
+    try {
+      session = createSnmpSession(target, port)
+    } catch (e) {
+      reject(new UserFacingError(`Configuration SNMP invalide pour ${target.host} : ${(e as Error).message}`))
+      return
+    }
+    const macs = new Map<string, string>()
+    const invalid = new Set<string>()
+    session.on('error', () => {})
     session.subtree(
-      '1.3.6.1.2.1.4.22.1.2',
+      ARP_TABLE_OID,
       20,
       (varbinds: any[]) => {
         for (const vb of varbinds) {
-          if (snmp.isVarbindError(vb) || !Buffer.isBuffer(vb.value) || vb.value.length !== 6) continue
-          const ip = String(vb.oid).split('.').slice(-4).join('.')
-          table.set(ip, [...vb.value].map((b: number) => b.toString(16).padStart(2, '0')).join(':'))
+          if (snmp.isVarbindError(vb)) continue
+          // OID = base.colonne.ifIndex.a.b.c.d
+          const parts = String(vb.oid).slice(ARP_TABLE_OID.length + 1).split('.')
+          const ip = parts.slice(-4).join('.')
+          if (parts[0] === '2' && Buffer.isBuffer(vb.value) && vb.value.length === 6) {
+            macs.set(ip, [...vb.value].map((b: number) => b.toString(16).padStart(2, '0')).join(':'))
+          } else if (parts[0] === '4' && Number(vb.value) === 2) {
+            invalid.add(ip)
+          }
         }
       },
       (err: Error | null) => {
         session.close()
-        err ? reject(err) : resolve(table)
+        if (err) return reject(explainSnmpError(err, target.host))
+        for (const ip of invalid) macs.delete(ip)
+        resolve(macs)
       }
     )
-    session.on('error', () => {})
   })
 }
 
@@ -180,9 +274,16 @@ export async function planScan(subnet: Subnet, type: ScanType): Promise<{ total:
   if (type !== 'status' && size > BigInt(maxHosts())) {
     throw new UserFacingError(`Sous-réseau trop grand pour un scan (maximum ${maxHosts()} hôtes).`)
   }
+  if (type === 'ping_snmp') {
+    await snmpDevice(subnet)
+    const total = (await pingTargets(subnet, 'ping')).length
+    return { total, estimatedSeconds: Math.max(2, Math.ceil((total / concurrency()) * 1.2) + 1) + 8 }
+  }
   if (type === 'ping' || type === 'status') {
     const total = (await pingTargets(subnet, type)).length
     if (type === 'status' && total === 0) throw new UserFacingError("Aucune adresse enregistrée à tester dans ce sous-réseau.")
+    // même plafond que la découverte : un scan d'état sur un très grand sous-réseau enverrait autant de pings
+    if (total > maxHosts()) throw new UserFacingError(`Trop d'adresses à tester (${total}, maximum ${maxHosts()}).`)
     return { total, estimatedSeconds: Math.max(2, Math.ceil((total / concurrency()) * 1.2) + 1) }
   }
   if (type === 'nmap') return { total: Number(size), estimatedSeconds: Math.max(8, Math.ceil(Number(size) * 0.06) + 6) }
@@ -206,6 +307,19 @@ async function collect(scan: Scan, subnet: Subnet, progress: { done: number }): 
       if (await pingHost(ip)) hits.set(ip, null)
       progress.done++
     })
+  } else if (scan.type === 'ping_snmp') {
+    // 1. balayage ping depuis le serveur (routé) : le pare-feu / cœur qui porte le VLAN résout alors la MAC de chaque hôte joint ;
+    // 2. lecture de la table ARP de cet équipement : MAC de chaque hôte, et hôtes qui ne répondent pas au ping mais sont dans la table.
+    const dev = await snmpDevice(subnet)
+    const targets = await pingTargets(subnet, 'ping')
+    await pool(targets, concurrency(), async (a) => {
+      const ip = formatIp(a, 4)
+      if (await pingHost(ip)) hits.set(ip, null)
+      progress.done++
+    })
+    scan.phase = 'resolving'
+    await scan.save()
+    for (const [ip, mac] of await snmpArpTable(dev)) if (inRange(ip)) hits.set(ip, mac)
   } else if (scan.type === 'nmap') {
     for (const [ip, mac] of await nmapSweep(subnet)) if (inRange(ip)) hits.set(ip, mac)
     progress.done = scan.total
@@ -215,6 +329,16 @@ async function collect(scan: Scan, subnet: Subnet, progress: { done: number }): 
     scan.total = table.size
     for (const [ip, mac] of table) if (inRange(ip)) hits.set(ip, mac)
     progress.done = table.size
+  }
+  if (scan.type === 'ping' || scan.type === 'nmap' || scan.type === 'ping_snmp') {
+    const missing = [...hits].filter(([, mac]) => !mac)
+    if (missing.length) {
+      const arp = await readArpTable()
+      for (const [ip] of missing) {
+        const mac = arp.get(ip)
+        if (mac) hits.set(ip, mac)
+      }
+    }
   }
   return hits
 }
@@ -251,11 +375,10 @@ export async function runScan(scanId: number): Promise<void> {
         results.push({ ip, hostname: a.hostname, known: true, alive: hits.has(ip) })
       }
     } else {
-      for (const [ip, mac] of hits) {
-        let hostname: string | null = null
-        if (subnet.resolveDns) hostname = (await reverse(ip).catch(() => []))[0] ?? null
+      await pool([...hits], 16, async ([ip, mac]) => {
+        const hostname = subnet.resolveDns ? await reverseName(ip) : null
         results.push({ ip, mac, hostname, known: known.has(ip) })
-      }
+      })
     }
     results.sort((a, b) => Number(parseIp(a.ip)!.value - parseIp(b.ip)!.value))
 
@@ -265,6 +388,28 @@ export async function runScan(scanId: number): Promise<void> {
 
     scan.alive = hits.size
     scan.results = results
+
+    // Ajout automatique (option choisie au lancement) : avec les droits de l'utilisateur qui a lancé le scan
+    if (scan.autoApply && scan.type !== 'status' && scan.userId) {
+      try {
+        const user = await User.find(scan.userId)
+        if (user) {
+          const r = await importHits(scan, subnet, results, {
+            access: await loadAccess(user),
+            fill: scan.autoFill,
+            audit: async (action, id, changes) => {
+              await AuditLog.create({ userId: scan.userId, action, entityType: 'ip_address', entityId: id, subnetId: subnet.id, changes, ip: null })
+            },
+          })
+          scan.importedCount = r.created
+          scan.completedCount = r.completed
+          scan.results = results.map((h) => (r.handled.has(h.ip) ? { ...h, known: true } : h))
+        }
+      } catch (e) {
+        logger.error({ err: e, scanId }, 'scan auto-apply failed')
+        scan.error = "Le scan est terminé mais l'ajout automatique a échoué : importez les hôtes manuellement."
+      }
+    }
     scan.status = 'completed'
   } catch (e) {
     scan.status = 'failed'
