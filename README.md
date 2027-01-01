@@ -11,7 +11,7 @@ Adresses IP · VLAN · baies et équipements · scans réseau · droits fins · 
 
 **📖 [Mise en production](deploiment.md)** ·
 **📡 [Scans réseau](scans.md)** ·
-**🐛 [Signaler un bug](https://github.com/Vincent-PERON/NextHop/issues)** ·
+**🐛 [Signaler un bug](https://github.com/cyber-one-fr/NextHop/issues)** ·
 **🤝 [Contribuer](#contribuer)**
 
 <br />
@@ -258,7 +258,7 @@ Tout est détaillé dans **[scans.md](scans.md)**.
 Fait tourner toute la pile (interface, API, base) en local, sans nom de domaine ni certificat public.
 
 ```bash
-git clone https://github.com/Vincent-PERON/NextHop.git && cd NextHop
+git clone https://github.com/cyber-one-fr/NextHop.git && cd NextHop
 cp .env.example .env
 # éditer .env : laisser DOMAIN=localhost, renseigner APP_KEY (openssl rand -hex 32), les mots de passe MariaDB
 # (openssl rand -hex 24) et ADMIN_INITIAL_PASSWORD (12 caractères minimum)
@@ -369,13 +369,13 @@ Détails (sauvegardes, retour arrière, images de base, dépannage) : **[deploim
 ### Contribuer
 
 Les contributions (corrections, fonctions, traductions, documentation) sont les bienvenues : forkez le dépôt, faites vos
-modifications sur une branche, puis ouvrez une *pull request* sur [GitHub](https://github.com/Vincent-PERON/NextHop). Elles sont
+modifications sur une branche, puis ouvrez une *pull request* sur [GitHub](https://github.com/cyber-one-fr/NextHop). Elles sont
 distribuées sous la même licence AGPL 3.0 ou ultérieure.
 
 Avant de proposer une modification, lancez les tests de l'API (`npm test` dans `backend/`) et la vérification de types
 (`npm run typecheck` dans `backend/` et dans `frontend/`).
 
-[![Proposer une PR](https://img.shields.io/badge/Proposer_une_PR-GitHub-%23060606?style=for-the-badge&logo=github&logoColor=fff)](https://github.com/Vincent-PERON/NextHop/compare)
+[![Proposer une PR](https://img.shields.io/badge/Proposer_une_PR-GitHub-%23060606?style=for-the-badge&logo=github&logoColor=fff)](https://github.com/cyber-one-fr/NextHop/compare)
 
 ### Signaler un bug
 
@@ -383,7 +383,7 @@ Si quelque chose ne fonctionne pas comme prévu, ouvrez un ticket en précisant 
 du code (`git log -1`) et les journaux utiles (`docker compose logs --tail 100 backend`). **Ne collez jamais de secret** (contenu
 de `.env`, mots de passe, clés) dans un ticket.
 
-[![Ouvrir une issue](https://img.shields.io/badge/Ouvrir_une_issue-GitHub-%23060606?style=for-the-badge&logo=github&logoColor=fff)](https://github.com/Vincent-PERON/NextHop/issues/new)
+[![Ouvrir une issue](https://img.shields.io/badge/Ouvrir_une_issue-GitHub-%23060606?style=for-the-badge&logo=github&logoColor=fff)](https://github.com/cyber-one-fr/NextHop/issues/new)
 
 ---
 
@@ -401,6 +401,6 @@ En contrepartie, si vous mettez à disposition d'utilisateurs une **version modi
 
 <div align="center">
 
-**Maintenu par [Vincent-PERON](https://github.com/Vincent-PERON).**
+**Maintenu par [cyber-one-fr](https://github.com/cyber-one-fr).**
 
 </div>

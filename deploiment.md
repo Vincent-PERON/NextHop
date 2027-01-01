@@ -124,7 +124,7 @@ docker --version && docker compose version
 
 ```bash
 sudo mkdir -p /opt/nexthop && sudo chown "$USER": /opt/nexthop
-git clone https://github.com/Vincent-PERON/NextHop.git /opt/nexthop
+git clone https://github.com/cyber-one-fr/NextHop.git /opt/nexthop
 cd /opt/nexthop && chmod 700 backup.sh
 ```
 
