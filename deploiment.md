@@ -16,6 +16,7 @@ NextHop est un **logiciel libre et gratuit**, sous licence **GNU AGPL 3.0 ou ult
 - [10. Dépannage](#10-dépannage)
 - [11. Référence des variables](#11-référence-des-variables)
 - [12. Désinstallation](#12-désinstallation)
+- [13. Derrière un reverse proxy (BunkerWeb, Nginx, Apache)](#13-derrière-un-reverse-proxy-bunkerweb-nginx-apache)
 
 ---
 
@@ -468,7 +469,10 @@ Fichier `.env` :
 | `LOG_LEVEL` | | `info` (défaut), `warn`, `debug`… |
 | `SCAN_MAX_HOSTS` | | nombre maximal d'hôtes par scan (défaut 1024) |
 | `SCAN_CONCURRENCY` | | sondes simultanées (défaut 32) |
-| `HTTP_PORT`, `HTTPS_PORT` | | ports publiés sur l'hôte (80 / 443) — à ne changer que pour un essai local |
+| `HTTP_PORT`, `HTTPS_PORT` | | ports publiés sur l'hôte (80 / 443 par défaut) : à changer pour un essai local ou si un autre service occupe déjà ces ports |
+| `BIND_ADDRESS` | | adresse d'écoute de ces ports sur l'hôte (toutes les interfaces par défaut) ; `127.0.0.1` pour ne les ouvrir qu'au serveur lui-même |
+| `SITE_ADDRESS` | | adresse servie par Caddy : `DOMAIN` par défaut (HTTPS automatique), `:80` derrière un reverse proxy externe (§13) |
+| `TRUSTED_PROXY_RANGES` | | CIDR (séparés par des espaces) des reverse proxys dont on croit `X-Forwarded-For` ; défaut `127.0.0.1/32` (§13) |
 
 Variables gérées par `docker-compose.yml` (à ne pas modifier sans raison) : `NODE_ENV=production`, `SESSION_DRIVER=cookie`, `LIMITER_STORE=database`, `TRUSTED_PROXIES` (proxys autorisés à fournir `X-Forwarded-For`), `DB_*`.
 
@@ -486,3 +490,101 @@ docker compose down -v       # supprime aussi les volumes caddy-* (certificats) 
 ```
 
 Faites une sauvegarde (§7.2) avant toute suppression de données.
+
+---
+
+## 13. Derrière un reverse proxy (BunkerWeb, Nginx, Apache)
+
+### 13.1 Faut-il garder Caddy ?
+
+**Oui, gardez le conteneur `web`.** Caddy n'est pas qu'un reverse proxy : c'est aussi le serveur qui **sert l'interface** (les fichiers
+statiques compilés dans l'image) et qui relaie `/api` vers l'API. Le supprimer obligerait à servir ces fichiers autrement. Derrière un
+reverse proxy externe, on le garde donc comme **serveur de l'application, en HTTP simple** : le proxy externe gère le HTTPS
+(certificats, WAF…) et lui transmet tout le trafic vers un seul point d'entrée.
+
+```
+Internet ──HTTPS──▶ BunkerWeb / Nginx / Apache ──HTTP──▶ web (Caddy, :80) ──▶ backend ──▶ db
+```
+
+### 13.2 Réglages dans `.env`
+
+| Variable | Valeur en mode proxy externe |
+|---|---|
+| `SITE_ADDRESS` | `:80` : Caddy sert en HTTP simple et ne cherche pas à obtenir de certificat |
+| `HTTP_PORT` | le port d'entrée sur l'hôte, par exemple `8080` (libère les ports 80 / 443 pour le proxy) |
+| `HTTPS_PORT` | un port sans usage, par exemple `8443` : il n'est pas utilisé dans ce mode, mais ne doit pas entrer en conflit avec le proxy |
+| `BIND_ADDRESS` | `127.0.0.1` si le proxy tourne sur le même serveur ; sinon l'adresse du serveur sur le réseau qui joint le proxy |
+| `TRUSTED_PROXY_RANGES` | les adresses **depuis lesquelles le proxy joint NextHop** (voir §13.3) |
+| `DOMAIN` | le nom public (toujours requis, il n'est plus utilisé pour le certificat) ; `ACME_EMAIL` peut rester factice |
+
+Puis `docker compose up -d`.
+
+### 13.3 Adresse IP réelle des utilisateurs (important)
+
+L'API calcule l'adresse IP de chaque utilisateur à partir de `X-Forwarded-For` : elle sert à **limiter les tentatives de connexion**, à
+**plafonner les scans** et au **journal d'audit**. Si Caddy ne sait pas que le proxy est de confiance, il ignore ce qu'il lui dit, et
+**tous les utilisateurs apparaissent avec l'IP du proxy** : ils partagent alors le même compteur de tentatives de connexion.
+
+`TRUSTED_PROXY_RANGES` doit donc contenir l'adresse que voit Caddy quand le proxy se connecte :
+
+- **Proxy sur le même serveur, joint via `127.0.0.1:8080`** : Caddy voit généralement la passerelle du réseau Docker `edge`. Relevez son
+  sous-réseau avec :
+  ```bash
+  docker network inspect nexthop_edge --format '{{(index .IPAM.Config 0).Subnet}}'
+  ```
+  et mettez cette valeur (par exemple `172.20.0.0/16`) dans `TRUSTED_PROXY_RANGES`.
+- **BunkerWeb (ou autre) dans un conteneur Docker** : rattachez-le au réseau `nexthop_edge` (`networks: nexthop_edge: external: true`)
+  et ciblez `http://web:80`, sans passer par un port de l'hôte. `TRUSTED_PROXY_RANGES` = le sous-réseau ci-dessus.
+- **Proxy sur une autre machine** : son adresse, par exemple `10.0.5.10/32`. Limitez l'accès au port d'entrée à cette seule adresse
+  (voir §13.5).
+
+N'indiquez **jamais** de large plage (`0.0.0.0/0`, ou tout votre réseau interne) : n'importe quelle machine de cette plage pourrait
+falsifier son adresse IP. Caddy lit l'en-tête de droite à gauche et ignore les adresses forgées par un client.
+
+**Vérification** : connectez-vous à NextHop depuis un poste, puis ouvrez **Administration › Journal d'audit** : la ligne de connexion
+doit porter **l'adresse de ce poste**, et non celle du proxy.
+
+### 13.4 Configurer le proxy
+
+Dans tous les cas, le proxy doit transmettre tout le trafic (`/` et `/api`) vers la même cible, avec les en-têtes `Host`,
+`X-Forwarded-For` et `X-Forwarded-Proto`.
+
+**BunkerWeb** (les noms de réglages sont à vérifier dans la documentation de votre version) :
+
+```
+USE_REVERSE_PROXY=yes
+REVERSE_PROXY_URL=/
+REVERSE_PROXY_HOST=http://127.0.0.1:8080       # ou http://web:80 si BunkerWeb est sur le réseau nexthop_edge
+```
+
+Le WAF (ModSecurity) peut bloquer à tort certaines requêtes de NextHop, par exemple l'**import d'un export SQL phpIPAM**, qui contient du
+SQL. Si une fonction est refusée (erreur 403), consultez les journaux du WAF et ajoutez une exclusion ciblée pour cette route plutôt que
+de désactiver le WAF. Vérifiez aussi la taille maximale des requêtes du proxy pour les envois de fichiers (Excel, logos, photos).
+
+**Nginx** :
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 20m;
+}
+```
+
+**Apache** (modules `proxy` et `proxy_http`) :
+
+```apache
+ProxyPreserveHost On
+RequestHeader set X-Forwarded-Proto "https"
+ProxyPass / http://127.0.0.1:8080/
+ProxyPassReverse / http://127.0.0.1:8080/
+```
+
+### 13.5 Restreindre l'accès au port d'entrée
+
+Sur un serveur Rocky Linux, les ports publiés par Docker **ne sont pas filtrés par les règles `firewalld` habituelles** : ne comptez pas
+dessus pour protéger `HTTP_PORT`. Utilisez `BIND_ADDRESS` : `127.0.0.1` si le proxy est sur le même serveur (le port n'est alors
+joignable que depuis le serveur), ou l'adresse d'une interface dédiée au réseau du proxy. Sans cela, un poste du réseau pourrait
+joindre NextHop directement, en contournant le proxy et son WAF.

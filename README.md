@@ -280,7 +280,7 @@ Pour repartir d'une base vide, supprimez vous-même `data/mariadb/` après un ar
 
 ### Mise en production
 
-Prérequis, durcissement du serveur, certificats HTTPS et PKI interne, pare-feu, sauvegardes, restauration et dépannage :
+Prérequis, durcissement du serveur, certificats HTTPS et PKI interne, reverse proxy externe (BunkerWeb, Nginx, Apache), pare-feu, sauvegardes, restauration et dépannage :
 **[deploiment.md](deploiment.md)**.
 
 ### Première connexion
